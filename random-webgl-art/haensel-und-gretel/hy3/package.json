@@ -1,0 +1,18 @@
+{
+  "name": "haensel-und-gretel-diorama",
+  "version": "1.0.0",
+  "description": "Interactive low-poly fairytale diorama of Hänsel und Gretel built with Three.js + GSAP",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.160.0",
+    "gsap": "^3.12.5"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}
