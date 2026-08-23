@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>OBSIDIAN FOLD</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04050a; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+       cursor: grab; touch-action: none; }
+  #c.dragging { cursor: grabbing; }
+  #overlay {
+    position: fixed; left: 48px; bottom: 44px; pointer-events: none;
+    color: #cfe6ee; opacity: 1; transition: opacity 1.6s ease;
+    user-select: none; -webkit-user-select: none;
+  }
+  #overlay.hidden { opacity: 0; }
+  #overlay h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 400; font-size: clamp(20px, 3.2vw, 34px);
+    letter-spacing: 0.42em; text-transform: uppercase;
+    color: rgba(210, 235, 245, 0.92);
+    text-shadow: 0 0 24px rgba(80, 200, 230, 0.25);
+  }
+  #overlay p {
+    margin-top: 10px;
+    font-family: 'Courier New', monospace;
+    font-size: clamp(10px, 1.1vw, 13px);
+    letter-spacing: 0.3em; text-transform: uppercase;
+    color: rgba(150, 175, 190, 0.55);
+  }
+  #err {
+    position: fixed; inset: 0; display: none; place-items: center;
+    color: #d88; font-family: monospace; font-size: 14px; padding: 2em;
+    white-space: pre-wrap; text-align: center;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="overlay">
+  <h1>Obsidian Fold</h1>
+  <p>move &middot; click &middot; scroll</p>
+</div>
+<div id="err"></div>
+
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 a_pos;
+void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
+</script>
+
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+
+uniform vec2  u_resolution;
+uniform float u_time;
+uniform vec3  u_camPos;
+uniform vec3  u_shockOrigin[3];
+uniform vec4  u_shockMeta[3];   // x = start time, y = active
+
+#define MAX_DIST 18.0
+#define DUR 2.2
+
+mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float noise(vec3 x) {
+  vec3 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  float n = dot(i, vec3(1.0, 57.0, 113.0));
+  return mix(mix(mix(fract(sin(n +   0.0) * 43758.5453),
+                     fract(sin(n +   1.0) * 43758.5453), f.x),
+                 mix(fract(sin(n +  57.0) * 43758.5453),
+                     fract(sin(n +  58.0) * 43758.5453), f.x), f.y),
+             mix(mix(fract(sin(n + 113.0) * 43758.5453),
+                     fract(sin(n + 114.0) * 43758.5453), f.x),
+                 mix(fract(sin(n + 170.0) * 43758.5453),
+                     fract(sin(n + 171.0) * 43758.5453), f.x), f.y), f.z);
+}
+
+float fbm(vec3 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+  return v;
+}
+
+float g_trap = 0.0;
+float g_glow = 0.0;
+
+vec3 shockDisp(vec3 p) {
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    if (u_shockMeta[i].y < 0.5) continue;
+    float age = u_time - u_shockMeta[i].x;
+    if (age <= 0.0 || age >= DUR) continue;
+    vec3 dv = p - u_shockOrigin[i];
+    float rr = length(dv) + 1e-4;
+    float front = age * 2.4;
+    float env = exp(-age * 1.7) * smoothstep(0.0, 0.06, age);
+    float w = env * sin(22.0 * rr - front * 9.0) * exp(-28.0 * abs(rr - front));
+    acc += (dv / rr) * w * 0.16;
+    g_glow += max(w, 0.0) * env * 2.2;
+  }
+  return acc;
+}
+
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+float de(vec3 pos) {
+  g_glow = 0.0;
+  vec3 p = pos;
+  p.xz = rot2(u_time * 0.07) * p.xz;
+  p.xy = rot2(sin(u_time * 0.05) * 0.35) * p.xy;
+  float d = sdBox(p, vec3(0.85));
+  float s = 1.0;
+  g_trap = 1e10;
+  for (int i = 0; i < 8; i++) {
+    p += shockDisp(p);
+    vec3 a = mod(p * s, 2.0) - 1.0;
+    s *= 3.0;
+    vec3 r = abs(1.0 - 3.0 * abs(a));
+    float da = max(r.x, r.y);
+    float db = max(r.y, r.z);
+    float dc = max(r.z, r.x);
+    d = max(d, (min(da, min(db, dc)) - 1.0) / s);
+    g_trap = min(g_trap, dot(a, a));
+  }
+  return d * 0.75;
+}
+
+vec3 calcNormal(vec3 p) {
+  const float h = 0.0008;
+  vec2 k = vec2(1.0, -1.0);
+  return normalize(k.xyy * de(p + k.xyy * h) + k.yyx * de(p + k.yyx * h) +
+                   k.yxy * de(p + k.yxy * h) + k.xxx * de(p + k.xxx * h));
+}
+
+float softShadow(vec3 ro, vec3 rd) {
+  float res = 1.0, t = 0.03;
+  for (int i = 0; i < 24; i++) {
+    float h = de(ro + rd * t);
+    res = min(res, 11.0 * h / t);
+    t += clamp(h, 0.015, 0.28);
+    if (res < 0.005 || t > 5.5) break;
+  }
+  return clamp(res, 0.0, 1.0);
+}
+
+float calcAO(vec3 p, vec3 n) {
+  float occ = 0.0, sca = 1.0;
+  for (int i = 0; i < 5; i++) {
+    float h = 0.01 + 0.14 * float(i);
+    occ += (h - de(p + n * h)) * sca;
+    sca *= 0.72;
+  }
+  return clamp(1.0 - 2.4 * occ, 0.0, 1.0);
+}
+
+vec3 irid(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.62, 0.48, 0.32)));
+}
+
+vec3 background(vec3 rd) {
+  float horiz = 1.0 - abs(rd.y);
+  vec3 col = vec3(0.010, 0.013, 0.026);
+  float neb = fbm(rd * 2.6 + vec3(0.0, u_time * 0.008, 0.0));
+  neb = smoothstep(0.45, 1.0, neb) * pow(horiz, 3.0);
+  col += mix(vec3(0.04, 0.09, 0.22), vec3(0.16, 0.05, 0.28),
+             fbm(rd * 1.3 + 4.7)) * neb * 0.55;
+  vec2 sp = rd.xz / (abs(rd.y) + 0.35);
+  float star = step(0.9985, hash21(floor(sp * 160.0)));
+  star *= 0.55 + 0.45 * sin(u_time * 2.0 + hash21(floor(sp * 160.0) + 7.0) * 40.0);
+  col += star * vec3(0.7, 0.85, 1.0) * smoothstep(0.05, 0.4, abs(rd.y));
+  return col;
+}
+
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec2 frag = gl_FragCoord.xy;
+  vec2 uv = (frag * 2.0 - u_resolution) / u_resolution.y;
+
+  vec3 ro = u_camPos;
+  vec3 fw = normalize(-ro);
+  vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(rt, fw);
+  vec3 rd = normalize(fw * 1.65 + rt * uv.x + up * uv.y);
+
+  bool shockActive = u_shockMeta[0].y > 0.5 || u_shockMeta[1].y > 0.5 ||
+                     u_shockMeta[2].y > 0.5;
+  float stepScale = shockActive ? 0.55 : 0.85;
+
+  float t = 0.0;
+  bool hit = false;
+  float glowAcc = 0.0;
+  vec3 pos = ro;
+  for (int i = 0; i < 110; i++) {
+    pos = ro + rd * t;
+    float h = de(pos);
+    glowAcc += min(g_glow, 1.5) * 0.012;
+    if (h < 0.0004 * t + 0.0003) { hit = true; break; }
+    t += h * stepScale;
+    if (t > MAX_DIST) break;
+  }
+
+  vec3 col;
+  if (hit) {
+    de(pos);
+    float trapVal = g_trap;
+    vec3 n = calcNormal(pos);
+    float ao = calcAO(pos, n);
+    float fres = pow(clamp(1.0 + dot(n, rd), 0.0, 1.0), 3.0);
+
+    vec3 keyDir = normalize(rt * 0.45 + up * 0.65 + fw * 0.55);
+    vec3 keyCol = vec3(1.0, 0.60, 0.22) * 1.7;
+    float sha = softShadow(pos + n * 0.002, keyDir);
+
+    float trapT = clamp(trapVal * 1.4, 0.0, 1.0);
+    vec3 base = mix(vec3(0.14, 0.04, 0.36), vec3(0.04, 0.46, 0.62), trapT);
+    base = mix(base * 0.35, base, ao);
+
+    float dif = max(dot(n, keyDir), 0.0);
+    float sky = clamp(0.5 + 0.5 * n.y, 0.0, 1.0);
+    float bnc = clamp(0.4 - 0.4 * n.y, 0.0, 1.0);
+
+    col  = base * (0.12
+         + keyCol * dif * sha * 1.35
+         + vec3(0.16, 0.34, 0.44) * sky * 0.45
+         + vec3(0.26, 0.11, 0.40) * bnc * 0.26);
+
+    vec3 iridCol = mix(vec3(0.10, 0.75, 0.90), vec3(0.55, 0.18, 0.95),
+                       0.5 + 0.5 * sin(9.0 * trapVal + fres * 4.0 + u_time * 0.15));
+    col += iridCol * fres * 0.38 * ao;
+
+    vec3 hal = normalize(keyDir - rd);
+    float spe = pow(max(dot(n, hal), 0.0), 40.0);
+    col += keyCol * spe * sha * 1.6;
+
+    col += vec3(1.0, 0.55, 0.16) * min(glowAcc, 1.4) * 0.85;
+    col += vec3(1.0, 0.55, 0.16) * fres * 0.10;
+
+    float fog = 1.0 - exp(-0.028 * t * t * 0.08);
+    col = mix(col, vec3(0.008, 0.010, 0.02), fog);
+  } else {
+    col = background(rd);
+    col += vec3(1.0, 0.5, 0.15) * min(glowAcc, 1.2) * 0.25;
+  }
+
+  float r2 = dot(uv, uv);
+  col.r *= 1.0 + 0.075 * r2;
+  col.b *= 1.0 + 0.030 * r2;
+
+  col = aces(col * 1.45);
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(lum), col, 1.35);
+
+  vec2 q = frag / u_resolution;
+  col *= 0.35 + 0.65 * pow(16.0 * q.x * q.y * (1.0 - q.x) * (1.0 - q.y), 0.28);
+  col += (hash21(frag + fract(u_time) * 61.7) - 0.5) * 0.028;
+
+  gl_FragColor = vec4(pow(max(col, 0.0), vec3(0.85)), 1.0);
+}
+</script>
+
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var overlay = document.getElementById('overlay');
+  var errBox = document.getElementById('err');
+  var gl = canvas.getContext('webgl', { antialias: false, alpha: false }) ||
+           canvas.getContext('experimental-webgl', { antialias: false, alpha: false });
+  if (!gl) { fail('WebGL is not available in this browser.'); return; }
+
+  function fail(msg) {
+    errBox.style.display = 'grid';
+    errBox.textContent = msg;
+    canvas.style.display = 'none';
+  }
+
+  function compile(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      fail('Shader error:\n' + gl.getShaderInfoLog(s));
+      return null;
+    }
+    return s;
+  }
+
+  var vs = compile(gl.VERTEX_SHADER, document.getElementById('vs').textContent);
+  var fs = compile(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent);
+  if (!vs || !fs) return;
+  var prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    fail('Link error:\n' + gl.getProgramInfoLog(prog));
+    return;
+  }
+  gl.useProgram(prog);
+
+  var buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var loc = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  var U = {};
+  ['u_resolution', 'u_time', 'u_camPos'].forEach(function (n) {
+    U[n] = gl.getUniformLocation(prog, n);
+  });
+  U.u_shockOrigin = [];
+  U.u_shockMeta = [];
+  for (var i = 0; i < 3; i++) {
+    U.u_shockOrigin.push(gl.getUniformLocation(prog, 'u_shockOrigin[' + i + ']'));
+    U.u_shockMeta.push(gl.getUniformLocation(prog, 'u_shockMeta[' + i + ']'));
+  }
+
+  var renderScale = 1.0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr * renderScale));
+    canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr * renderScale));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var yaw = 0.7, pitch = 0.28, radius = 3.6;
+  var tYaw = yaw, tPitch = pitch, tRadius = radius;
+  var lastInput = -10000;
+  var pointers = new Map();
+  var downX = 0, downY = 0, downT = 0, pinchDist = 0;
+  var shocks = [{ t: -999 }, { t: -999 }, { t: -999 }];
+  var shockIdx = 0;
+  var overlayHidden = false;
+
+  function hideOverlay() {
+    if (!overlayHidden) { overlayHidden = true; overlay.classList.add('hidden'); }
+  }
+  setTimeout(hideOverlay, 5000);
+
+  canvas.addEventListener('pointerdown', function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      downX = e.clientX; downY = e.clientY; downT = performance.now();
+      canvas.classList.add('dragging');
+    } else if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+    lastInput = performance.now();
+    hideOverlay();
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    var prev = pointers.get(e.pointerId);
+    var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      tYaw -= dx * 0.005;
+      tPitch += dy * 0.005;
+      tPitch = Math.max(-1.25, Math.min(1.25, tPitch));
+    } else if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchDist > 0) tRadius = clampR(tRadius * pinchDist / d);
+      pinchDist = d;
+    }
+    lastInput = performance.now();
+  });
+
+  function endPointer(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) canvas.classList.remove('dragging');
+    var moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+    if (moved < 6 && performance.now() - downT < 350 && e.type === 'pointerup') {
+      spawnShock(e.clientX, e.clientY);
+    }
+    lastInput = performance.now();
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    tRadius = clampR(tRadius * Math.pow(1.0016, e.deltaY));
+    lastInput = performance.now();
+    hideOverlay();
+  }, { passive: false });
+
+  function clampR(r) { return Math.max(1.35, Math.min(9.0, r)); }
+
+  function spawnShock(cx, cy) {
+    var rect = canvas.getBoundingClientRect();
+    var nx = ((cx - rect.left) * 2 - rect.width) / rect.height;
+    var ny = -(((cy - rect.top) * 2 - rect.height) / rect.height);
+    var fw = norm3([-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch),
+                   -Math.cos(yaw) * Math.cos(pitch)]);
+    var rt = norm3(cross(fw, [0, 1, 0]));
+    var up = cross(rt, fw);
+    var rd = norm3(add3(add3(scale3(fw, 1.65), scale3(rt, nx)), scale3(up, ny)));
+    var o = add3(camPosVec(), scale3(rd, radius * 0.55));
+    var s = shocks[shockIdx % 3];
+    s.t = nowSec();
+    s.o = o;
+    shockIdx++;
+    hideOverlay();
+  }
+
+  function camPosVec() {
+    var cp = Math.cos(pitch);
+    return [radius * cp * Math.sin(yaw), radius * Math.sin(pitch),
+            radius * cp * Math.cos(yaw)];
+  }
+  function scale3(v, s) { return [v[0] * s, v[1] * s, v[2] * s]; }
+  function add3(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+  function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0]];
+  }
+  function norm3(v) {
+    var l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  }
+
+  var start = performance.now();
+  function nowSec() { return (performance.now() - start) / 1000; }
+
+  var frameEMA = 16;
+  var lastFrame = performance.now();
+  function loop() {
+    requestAnimationFrame(loop);
+    var now = performance.now();
+    var dtms = Math.min(now - lastFrame, 100);
+    lastFrame = now;
+    frameEMA = frameEMA * 0.94 + dtms * 0.06;
+    if (frameEMA > 23 && renderScale === 1.0) { renderScale = 0.66; resize(); }
+    else if (frameEMA < 15 && renderScale === 0.66) { renderScale = 1.0; resize(); }
+
+    var dt = dtms / 1000;
+    if (now - lastInput > 4000) tYaw += dt * 0.06;
+    var k = 1 - Math.exp(-dt * 6.5);
+    yaw += (tYaw - yaw) * k;
+    pitch += (tPitch - pitch) * k;
+    radius += (tRadius - radius) * k;
+
+    var t = nowSec();
+    var cp = Math.cos(pitch);
+    gl.uniform2f(U.u_resolution, canvas.width, canvas.height);
+    gl.uniform1f(U.u_time, t);
+    var cpv = [radius * cp * Math.sin(yaw), radius * Math.sin(pitch),
+               radius * cp * Math.cos(yaw)];
+    gl.uniform3f(U.u_camPos, cpv[0], cpv[1], cpv[2]);
+    for (var i = 0; i < 3; i++) {
+      var s = shocks[i];
+      var active = (t - s.t) > 0 && (t - s.t) < 2.2 ? 1 : 0;
+      gl.uniform3f(U.u_shockOrigin[i], s.o ? s.o[0] : 0, s.o ? s.o[1] : 0,
+                   s.o ? s.o[2] : 0);
+      gl.uniform4f(U.u_shockMeta[i], s.t, active, 0, 0);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  loop();
+})();
+</script>
+</body>
+</html>
