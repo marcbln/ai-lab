@@ -586,7 +586,7 @@ void main() {
     else if (frameEMA < 15 && renderScale === 0.66) { renderScale = 1.0; resize(); }
 
     var dt = dtms / 1000;
-    if (now - lastInput > 4000) tYaw += dt * 0.06;
+    if (now - lastInput > 4000) tYaw += dt * P.autoRot;
     var k = 1 - Math.exp(-dt * 6.5);
     yaw += (tYaw - yaw) * k;
     pitch += (tPitch - pitch) * k;
