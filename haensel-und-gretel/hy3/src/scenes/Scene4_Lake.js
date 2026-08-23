@@ -92,7 +92,7 @@ class LakeScene extends SceneBase {
     const a = this.t * 0.25;
     this.duck.position.x = Math.cos(a) * 3.5 - 1;
     this.duck.position.z = Math.sin(a) * 3.5;
-    this.duck.rotation.y = -a + Math.PI / 2;
+    this.duck.rotation.y = -(a + Math.PI / 2);
     this.duck.position.y = 0.5 + Math.sin(this.t * 2) * 0.05;
 
     this.water.material.emissive = new THREE.Color(0x10384a);

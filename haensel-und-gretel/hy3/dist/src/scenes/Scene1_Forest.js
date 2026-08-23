@@ -4,8 +4,11 @@ class ForestScene extends SceneBase {
   constructor(origin) {
     super("forest", origin);
     this.pebbles = [];
+    this.birds = [];
+    this.squirrels = [];
     this.build();
     this.addChildren();
+    this.buildAnimals();
     this.cameraPos.set(origin.x, 6, 16);
     this.target.set(origin.x, 1.5, 0);
   }
@@ -74,6 +77,102 @@ class ForestScene extends SceneBase {
     }
   }
 
+  // ── Wildlife: erratic birds overhead + idle squirrels among the trees ──
+  buildAnimals() {
+    const g = this.group;
+
+    const makeBird = () => {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 6, 5),
+        flatMat(0x6b4a35, { roughness: 1 })
+      );
+      body.scale.set(1.4, 0.9, 0.9);
+      grp.add(body);
+      const beak = new THREE.Mesh(
+        new THREE.ConeGeometry(0.06, 0.2, 4),
+        flatMat(0xe0a23a)
+      );
+      beak.position.set(0.3, 0.02, 0);
+      beak.rotation.z = -Math.PI / 2;
+      grp.add(beak);
+      const wingGeo = new THREE.ConeGeometry(0.12, 0.42, 4);
+      const wingMat = flatMat(0x7d5a40, { roughness: 1 });
+      const wingL = new THREE.Mesh(wingGeo, wingMat);
+      wingL.position.set(0, 0.05, 0.2);
+      wingL.rotation.x = Math.PI / 2;
+      const wingR = new THREE.Mesh(wingGeo, wingMat);
+      wingR.position.set(0, 0.05, -0.2);
+      wingR.rotation.x = -Math.PI / 2;
+      grp.add(wingL, wingR);
+      grp.userData.wings = [wingL, wingR];
+      return grp;
+    };
+
+    const birdCount = 4 + Math.floor(Math.random() * 3); // 4–6
+    for (let i = 0; i < birdCount; i++) {
+      const grp = makeBird();
+      const b = {
+        g: grp,
+        radius: 4 + Math.random() * 5,
+        height: 5 + Math.random() * 5,
+        speed: 0.25 + Math.random() * 0.45,
+        phase: Math.random() * Math.PI * 2,
+        bob: 0.4 + Math.random() * 0.6,
+      };
+      g.add(grp);
+      this.birds.push(b);
+    }
+
+    const makeSquirrel = () => {
+      const grp = new THREE.Group();
+      const fur = flatMat(0x8a5a32, { roughness: 1 });
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 7, 6),
+        fur
+      );
+      body.scale.set(1, 0.9, 1.3);
+      body.position.y = 0.25;
+      grp.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), fur);
+      head.position.set(0, 0.46, 0.22);
+      grp.add(head);
+      const earGeo = new THREE.ConeGeometry(0.06, 0.12, 4);
+      const earL = new THREE.Mesh(earGeo, fur);
+      earL.position.set(-0.07, 0.6, 0.22);
+      const earR = new THREE.Mesh(earGeo, fur);
+      earR.position.set(0.07, 0.6, 0.22);
+      grp.add(earL, earR);
+      const tail = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 7, 6),
+        fur
+      );
+      tail.scale.set(0.7, 1.5, 0.7);
+      tail.position.set(0, 0.45, -0.32);
+      grp.add(tail);
+      grp.userData.tail = tail;
+      return grp;
+    };
+
+    const squirrelCount = 3 + Math.floor(Math.random() * 3); // 3–5
+    for (let i = 0; i < squirrelCount; i++) {
+      const grp = makeSquirrel();
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 3 + Math.random() * 6;
+      grp.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+      grp.scale.setScalar(0.9 + Math.random() * 0.4);
+      grp.rotation.y = Math.random() * Math.PI * 2;
+      const s = {
+        g: grp,
+        lookPhase: Math.random() * Math.PI * 2,
+        hopPhase: Math.random() * Math.PI * 2,
+        baseY: 0,
+      };
+      g.add(grp);
+      this.squirrels.push(s);
+    }
+  }
+
   addChildren() {
     const g = this.group;
     const hansel = new Human({ clothes: 0x3a6ea5, hair: 0x2a1c10, scale: 0.95 });
@@ -104,6 +203,26 @@ class ForestScene extends SceneBase {
       k.h.group.position.set(k.x, 0, k.z);
       k.h.group.rotation.y = k.dir > 0 ? 0 : Math.PI;
       k.h.update(dt, this.t);
+    }
+    for (const b of this.birds) {
+      const a = this.t * b.speed + b.phase;
+      b.g.position.set(
+        Math.cos(a) * b.radius,
+        b.height + Math.sin(this.t * 2 + b.phase) * b.bob,
+        Math.sin(a) * b.radius
+      );
+      b.g.rotation.y = -(a + Math.PI / 2);
+      const flap = Math.sin(this.t * 14 + b.phase) * 0.5;
+      b.g.userData.wings[0].rotation.x = Math.PI / 2 + flap;
+      b.g.userData.wings[1].rotation.x = -Math.PI / 2 - flap;
+    }
+    for (const s of this.squirrels) {
+      const grp = s.g;
+      grp.rotation.y = Math.sin(this.t * 0.6 + s.lookPhase) * 0.8;
+      const hop = Math.max(0, Math.sin(this.t * 1.5 + s.hopPhase));
+      grp.position.y = s.baseY + hop * 0.12;
+      const twitch = Math.sin(this.t * 3 + s.hopPhase) * 0.25;
+      grp.userData.tail.rotation.x = twitch;
     }
   }
 
