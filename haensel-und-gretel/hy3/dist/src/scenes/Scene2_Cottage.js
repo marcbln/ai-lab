@@ -6,6 +6,7 @@ class CottageScene extends SceneBase {
     this.crumbs = [];
     this.crumbGeo = new THREE.DodecahedronGeometry(0.18, 0);
     this.build();
+    this.addChildren();
     this.cameraPos.set(origin.x, 5.5, 15);
     this.target.set(origin.x, 2.2, 0);
   }
@@ -67,6 +68,17 @@ class CottageScene extends SceneBase {
     g.add(this.house);
   }
 
+  addChildren() {
+    const g = this.group;
+    const hansel = new Human({ clothes: 0x3a6ea5, hair: 0x2a1c10, scale: 0.95 });
+    const gretel = new Human({ clothes: 0xd86a8f, hair: 0x4a2a1a, scale: 0.9 });
+    hansel.group.position.set(-1.6, 0, 3.2);
+    gretel.group.position.set(1.5, 0, 3.5);
+    gretel.group.rotation.y = -0.3;
+    this.kids = [hansel, gretel];
+    g.add(hansel.group, gretel.group);
+  }
+
   spawnCrumbs(localPoint) {
     const colors = [0xf3ead2, 0xd06a86, 0xffd166, 0x8a5a32];
     const n = 14;
@@ -94,6 +106,7 @@ class CottageScene extends SceneBase {
 
   update(dt) {
     this.t += dt;
+    for (const k of this.kids) k.update(dt, this.t);
     this.house.rotation.y = Math.sin(this.t * 0.2) * 0.04;
     for (let i = this.crumbs.length - 1; i >= 0; i--) {
       const c = this.crumbs[i];

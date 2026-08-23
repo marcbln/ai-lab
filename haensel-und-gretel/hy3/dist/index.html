@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" crossorigin href="/assets/index-DVnF03Wf.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-DQtCbxWw.css">
   </head>
   <body>
     <canvas id="scene"></canvas>
@@ -36,6 +36,11 @@
       <p class="hint" id="interaction-hint">
         Klicke die Szene · Bewege die Maus für Parallax · ← → um zu blättern
       </p>
+
+      <button class="sound-btn" id="sound-btn" title="Ton an/aus (M)" aria-pressed="false">
+        <span class="sound-on">♪ Ton an</span>
+        <span class="sound-off">♪ Ton aus</span>
+      </button>
     </div>
 
     <div id="loader" class="loader">
@@ -50,11 +55,13 @@
     <!-- App source (classic scripts, load order matters) -->
     <script src="./src/SceneBase.js"></script>
     <script src="./src/story.js"></script>
+    <script src="./src/Human.js"></script>
     <script src="./src/scenes/Scene1_Forest.js"></script>
     <script src="./src/scenes/Scene2_Cottage.js"></script>
     <script src="./src/scenes/Scene3_Oven.js"></script>
     <script src="./src/scenes/Scene4_Lake.js"></script>
     <script src="./src/CameraController.js"></script>
+    <script src="./src/Audio.js"></script>
     <script src="./src/UI.js"></script>
     <script src="./src/main.js"></script>
   </body>

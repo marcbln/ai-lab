@@ -26,8 +26,17 @@ Then visit <http://localhost:8080>.
 | Click / tap  | Fire a shockwave through the crystal (up to 3 stacked)    |
 | Scroll       | Zoom in / out                                             |
 | Pinch        | Zoom in / out (touch)                                     |
+| `H`          | Show / hide the parameter panel                           |
 
 The title overlay fades out after 5 s or on first interaction.
+
+## Parameter panel
+
+A collapsible panel (top-right) exposes live sliders: twist speed, twist
+amount, fractal iterations, iridescence, key light intensity, shockwave
+power, exposure, film grain, and auto-rotate speed — plus a reset button.
+All values feed shader uniforms (or the camera loop) every frame; nothing
+is baked in.
 
 ## How it works
 

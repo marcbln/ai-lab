@@ -191,6 +191,43 @@ body {
   }
 }
 
+/* ---------- Sound toggle ---------- */
+.sound-btn {
+  position: absolute;
+  top: clamp(1.2rem, 4vh, 3rem);
+  right: clamp(1.2rem, 5vw, 4rem);
+  font-family: "Cinzel Decorative", serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: var(--gold-soft);
+  background: rgba(26, 20, 16, 0.7);
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+  padding: 0.55rem 0.95rem;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+  transition: transform 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
+}
+
+.sound-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+.sound-btn .sound-off {
+  display: none;
+  color: var(--parchment-dark);
+}
+
+.sound-btn.muted .sound-on {
+  display: none;
+}
+
+.sound-btn.muted .sound-off {
+  display: inline;
+}
+
 /* ---------- Scene-specific cursor ---------- */
 #scene.interactive {
   cursor: pointer;

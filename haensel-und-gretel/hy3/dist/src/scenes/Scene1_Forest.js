@@ -5,6 +5,7 @@ class ForestScene extends SceneBase {
     super("forest", origin);
     this.pebbles = [];
     this.build();
+    this.addChildren();
     this.cameraPos.set(origin.x, 6, 16);
     this.target.set(origin.x, 1.5, 0);
   }
@@ -73,6 +74,20 @@ class ForestScene extends SceneBase {
     }
   }
 
+  addChildren() {
+    const g = this.group;
+    const hansel = new Human({ clothes: 0x3a6ea5, hair: 0x2a1c10, scale: 0.95 });
+    const gretel = new Human({ clothes: 0xd86a8f, hair: 0x4a2a1a, scale: 0.9 });
+    this.kids = [
+      { h: hansel, x: -0.35, z: -6, dir: 1 },
+      { h: gretel, x: 0.35, z: -6, dir: 1 },
+    ];
+    for (const k of this.kids) {
+      k.h.group.position.set(k.x, 0, k.z);
+      g.add(k.h.group);
+    }
+  }
+
   update(dt) {
     this.t += dt;
     for (let i = 0; i < this.pebbles.length; i++) {
@@ -80,6 +95,15 @@ class ForestScene extends SceneBase {
       if (p.userData.pulsing) continue;
       p.material.emissiveIntensity =
         p.userData.baseEmissive + Math.sin(this.t * 1.5 + i) * 0.06;
+    }
+    for (const k of this.kids) {
+      k.h.walking = true;
+      k.z += k.dir * 2.4 * dt;
+      if (k.z > 7) { k.z = 7; k.dir = -1; }
+      else if (k.z < -7) { k.z = -7; k.dir = 1; }
+      k.h.group.position.set(k.x, 0, k.z);
+      k.h.group.rotation.y = k.dir > 0 ? 0 : Math.PI;
+      k.h.update(dt, this.t);
     }
   }
 

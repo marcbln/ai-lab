@@ -6,6 +6,7 @@ class LakeScene extends SceneBase {
     this.ripples = [];
     this.ringGeo = new THREE.TorusGeometry(1, 0.08, 5, 24);
     this.build();
+    this.addChildren();
     this.cameraPos.set(origin.x, 6, 15);
     this.target.set(origin.x, 1.2, 0);
   }
@@ -50,6 +51,17 @@ class LakeScene extends SceneBase {
     g.add(this.duck);
   }
 
+  addChildren() {
+    const g = this.group;
+    const hansel = new Human({ clothes: 0x3a6ea5, hair: 0x2a1c10, scale: 0.95 });
+    const gretel = new Human({ clothes: 0xd86a8f, hair: 0x4a2a1a, scale: 0.9 });
+    hansel.group.position.set(-3, 0, 4.2);
+    gretel.group.position.set(2.6, 0, 4.4);
+    gretel.group.rotation.y = -0.4;
+    this.kids = [hansel, gretel];
+    g.add(hansel.group, gretel.group);
+  }
+
   spawnRipple(localPoint) {
     const ring = new THREE.Mesh(
       this.ringGeo,
@@ -76,6 +88,7 @@ class LakeScene extends SceneBase {
 
   update(dt) {
     this.t += dt;
+    for (const k of this.kids) k.update(dt, this.t);
     const a = this.t * 0.25;
     this.duck.position.x = Math.cos(a) * 3.5 - 1;
     this.duck.position.z = Math.sin(a) * 3.5;

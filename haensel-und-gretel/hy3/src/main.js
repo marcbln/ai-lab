@@ -40,9 +40,33 @@
   let current = 0;
   camCtl.setImmediate(scenes[0].cameraPos, scenes[0].target);
 
+  const audio = new AudioManager();
+  // Start the (blocked-until-gesture) audio context on the first user action.
+  const kickAudio = () => {
+    audio.start();
+    audio.setChapter(current);
+  };
+  window.addEventListener("pointerdown", kickAudio, { once: true });
+  window.addEventListener("keydown", kickAudio, { once: true });
+
+  const soundBtn = document.getElementById("sound-btn");
+  soundBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    kickAudio();
+    const muted = audio.toggleMute();
+    soundBtn.classList.toggle("muted", muted);
+    soundBtn.setAttribute("aria-pressed", String(muted));
+  });
+
   const ui = new StoryUI(
-    () => goTo(current - 1),
-    () => goTo(current + 1)
+    () => {
+      audio.click();
+      goTo(current - 1);
+    },
+    () => {
+      audio.click();
+      goTo(current + 1);
+    }
   );
 
   function goTo(i) {
@@ -52,6 +76,7 @@
     const s = scenes[current];
     camCtl.glideTo(s.cameraPos, s.target);
     ui.setIndex(current);
+    audio.setChapter(current);
   }
 
   const raycaster = new THREE.Raycaster();
@@ -83,6 +108,7 @@
     const hits = getIntersections();
     if (hits.length === 0) return;
     scenes[current].onInteract(hits);
+    audio.chime();
   });
 
   window.addEventListener("keydown", (e) => {
