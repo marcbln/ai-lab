@@ -7,6 +7,7 @@ class OvenScene extends SceneBase {
     this.sparkGeo = new THREE.TetrahedronGeometry(0.16, 0);
     this.open = false;
     this.build();
+    this.addChildren();
     this.cameraPos.set(origin.x, 4.5, 14);
     this.target.set(origin.x, 2, 0);
   }
@@ -65,6 +66,17 @@ class OvenScene extends SceneBase {
     g.add(this.doorPivot);
   }
 
+  addChildren() {
+    const g = this.group;
+    const hansel = new Human({ clothes: 0x3a6ea5, hair: 0x2a1c10, scale: 0.95 });
+    const gretel = new Human({ clothes: 0xd86a8f, hair: 0x4a2a1a, scale: 0.9 });
+    hansel.group.position.set(-1.5, 0, 3.4);
+    gretel.group.position.set(1.4, 0, 3.7);
+    gretel.group.rotation.y = 0.25;
+    this.kids = [hansel, gretel];
+    g.add(hansel.group, gretel.group);
+  }
+
   emitSparks() {
     const n = 22;
     for (let i = 0; i < n; i++) {
@@ -89,6 +101,7 @@ class OvenScene extends SceneBase {
 
   update(dt) {
     this.t += dt;
+    for (const k of this.kids) k.update(dt, this.t);
     const flicker = this.open ? 0.7 + Math.sin(this.t * 18) * 0.3 + Math.random() * 0.2 : 0;
     this.coals.material.emissiveIntensity = this.open ? flicker * 2 : 0;
     this.fireLight.intensity = this.open ? flicker * 4 : 0;
