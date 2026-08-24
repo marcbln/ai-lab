@@ -32,9 +32,15 @@ The title overlay fades out after 5 s or on first interaction.
 
 ## Parameter panel
 
-A collapsible panel (top-right) exposes live sliders: twist speed, twist
-amount, fractal iterations, iridescence, key light intensity, shockwave
-power, exposure, film grain, and auto-rotate speed — plus a reset button.
+A collapsible panel (top-right, toggle with `H`) exposes:
+
+- **Switches** — Metaballs (orbiting molten swarm on/off), Monochrome
+  (black-and-white grade with filmic contrast).
+- **Sliders** — twist speed, twist amount, fractal iterations, iridescence,
+  key light intensity, shockwave power, exposure, film grain, auto-rotate
+  speed.
+- **Reset** — restores all defaults.
+
 All values feed shader uniforms (or the camera loop) every frame; nothing
 is baked in.
 
@@ -43,6 +49,10 @@ is baked in.
 - **Raymarching** — a full-screen quad runs one fragment shader with a
   distance estimator for a box-fold Menger KIFS (8 iterations, slow animated
   pre-rotation).
+- **Metaballs** — seven pulsing molten blobs orbit the crystal on tilted
+  elliptical paths, blended with it (and each other) via smooth-min so they
+  gooey-merge and splash against the surface; they carry amber emissive
+  shading and a volumetric halo. Switchable in the panel.
 - **Shockwaves** — clicks inject a radial sine pulse into fold-space
   (3-wave uniform ring buffer); the wavefront carries an emissive amber
   crest accumulated volumetrically along each ray.

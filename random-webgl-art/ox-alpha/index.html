@@ -83,6 +83,26 @@
     border: 1px solid rgba(90, 180, 210, 0.22); border-radius: 5px; cursor: pointer;
   }
   #resetBtn:hover { color: #bfe9f5; border-color: rgba(120, 210, 235, 0.45); }
+  #panel .tog {
+    margin-top: 11px; display: flex; justify-content: space-between;
+    align-items: center; font-size: 10px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: rgba(150, 180, 195, 0.75); cursor: pointer;
+  }
+  #panel .tog .sw {
+    position: relative; width: 30px; height: 14px; border-radius: 8px;
+    background: rgba(90, 180, 210, 0.18);
+    border: 1px solid rgba(90, 180, 210, 0.3); transition: background 0.2s, border-color 0.2s;
+  }
+  #panel .tog .sw::after {
+    content: ''; position: absolute; top: 1px; left: 1px; width: 10px; height: 10px;
+    border-radius: 50%; background: #6fd8ee; transition: transform 0.2s, background 0.2s;
+  }
+  #panel .tog.on { color: rgba(210, 230, 238, 0.9); }
+  #panel .tog.on .sw { background: rgba(255, 175, 85, 0.22); border-color: rgba(255, 175, 85, 0.5); }
+  #panel .tog.on .sw::after {
+    transform: translateX(16px); background: #ffaf55;
+    box-shadow: 0 0 8px rgba(255, 175, 85, 0.6);
+  }
 </style>
 </head>
 <body>
@@ -115,11 +135,37 @@ uniform float u_keyInt;
 uniform float u_shockAmp;
 uniform float u_exposure;
 uniform float u_grain;
+uniform float u_meta;
+uniform float u_mono;
 
 #define MAX_DIST 18.0
 #define DUR 2.2
 
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+float g_trap = 0.0;
+float g_glow = 0.0;
+float g_dmeta = 1e9;
+float g_mat = 0.0;
+vec3 g_blobPos[7];
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+void updateBlobs() {
+  for (int i = 0; i < 7; i++) {
+    float fi = float(i);
+    float dir = mix(-1.0, 1.0, mod(fi, 2.0));
+    float a = u_time * (0.30 + fract(fi * 0.73) * 0.38) * dir + fi * 0.897;
+    float rr = 1.05 + fract(fi * 0.37) * 0.55;
+    vec3 q = vec3(cos(a) * rr, sin(a * 2.0 + fi) * 0.24, sin(a) * rr);
+    q.xy = rot2(fi * 0.9) * q.xy;
+    q.yz = rot2(fi * 0.53) * q.yz;
+    g_blobPos[i] = q;
+  }
+}
 
 float hash21(vec2 p) {
   p = fract(p * vec2(234.34, 435.345));
@@ -146,9 +192,6 @@ float fbm(vec3 p) {
   for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
   return v;
 }
-
-float g_trap = 0.0;
-float g_glow = 0.0;
 
 vec3 shockDisp(vec3 p) {
   vec3 acc = vec3(0.0);
@@ -177,7 +220,7 @@ float de(vec3 pos) {
   vec3 p = pos;
   p.xz = rot2(u_time * 0.07 * u_twistSpeed) * p.xz;
   p.xy = rot2(sin(u_time * 0.05) * 0.35 * u_twistAmp) * p.xy;
-  float d = sdBox(p, vec3(0.85));
+  float dC = sdBox(p, vec3(0.85));
   float s = 1.0;
   g_trap = 1e10;
   for (int i = 0; i < 10; i++) {
@@ -189,8 +232,22 @@ float de(vec3 pos) {
     float da = max(r.x, r.y);
     float db = max(r.y, r.z);
     float dc = max(r.z, r.x);
-    d = max(d, (min(da, min(db, dc)) - 1.0) / s);
+    dC = max(dC, (min(da, min(db, dc)) - 1.0) / s);
     g_trap = min(g_trap, dot(a, a));
+  }
+  float d = dC;
+  g_mat = 0.0;
+  g_dmeta = 1e9;
+  if (u_meta > 0.5) {
+    float dm = 1e9;
+    for (int i = 0; i < 7; i++) {
+      float fi = float(i);
+      float br = 0.10 + 0.05 * (0.5 + 0.5 * sin(u_time * (0.8 + fract(fi * 0.61) * 0.9) + fi * 2.1));
+      dm = smin(dm, length(pos - g_blobPos[i]) - br, 0.26);
+    }
+    g_dmeta = dm;
+    d = smin(dC, dm, 0.22);
+    g_mat = dm < dC ? 1.0 : 0.0;
   }
   return d * 0.75;
 }
@@ -259,6 +316,8 @@ void main() {
                      u_shockMeta[2].y > 0.5;
   float stepScale = shockActive ? 0.55 : 0.85;
 
+  updateBlobs();
+
   float t = 0.0;
   bool hit = false;
   float glowAcc = 0.0;
@@ -267,6 +326,7 @@ void main() {
     pos = ro + rd * t;
     float h = de(pos);
     glowAcc += min(g_glow, 1.5) * 0.012;
+    glowAcc += exp(-max(g_dmeta, 0.0) * 5.0) * 0.010;
     if (h < 0.0004 * t + 0.0003) { hit = true; break; }
     t += h * stepScale;
     if (t > MAX_DIST) break;
@@ -276,6 +336,7 @@ void main() {
   if (hit) {
     de(pos);
     float trapVal = g_trap;
+    float matVal = g_mat;
     vec3 n = calcNormal(pos);
     float ao = calcAO(pos, n);
     float fres = pow(clamp(1.0 + dot(n, rd), 0.0, 1.0), 3.0);
@@ -308,6 +369,13 @@ void main() {
     col += vec3(1.0, 0.55, 0.16) * min(glowAcc, 1.4) * 0.85;
     col += vec3(1.0, 0.55, 0.16) * fres * 0.10;
 
+    vec3 blobCol = vec3(0.05, 0.02, 0.01)
+        + vec3(1.0, 0.48, 0.13)
+          * (0.85 + 0.45 * sin(u_time * 2.2 + trapVal * 7.0))
+          * (0.30 + 0.70 * fres) * (0.35 + 0.65 * ao)
+        + keyCol * dif * sha * 0.3;
+    col = mix(col, blobCol, matVal);
+
     float fog = 1.0 - exp(-0.028 * t * t * 0.08);
     col = mix(col, vec3(0.008, 0.010, 0.02), fog);
   } else {
@@ -322,6 +390,9 @@ void main() {
   col = aces(col * u_exposure);
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(lum), col, 1.35);
+  float mono = clamp(u_mono, 0.0, 1.0);
+  col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), mono);
+  col = mix(col, clamp(col * col * (3.0 - 2.0 * col), 0.0, 1.0), mono * 0.55);
 
   vec2 q = frag / u_resolution;
   col *= 0.35 + 0.65 * pow(16.0 * q.x * q.y * (1.0 - q.x) * (1.0 - q.y), 0.28);
@@ -380,7 +451,7 @@ void main() {
   var U = {};
   ['u_resolution', 'u_time', 'u_camPos', 'u_twistSpeed', 'u_twistAmp',
    'u_iters', 'u_irid', 'u_keyInt', 'u_shockAmp', 'u_exposure',
-   'u_grain'].forEach(function (n) {
+   'u_grain', 'u_meta', 'u_mono'].forEach(function (n) {
     U[n] = gl.getUniformLocation(prog, n);
   });
   U.u_shockOrigin = [];
@@ -411,8 +482,13 @@ void main() {
 
   var DEFAULTS = { twistSpeed: 1.0, twistAmp: 1.0, iters: 8, irid: 1.0,
                    keyInt: 1.0, shockAmp: 1.0, exposure: 1.45,
-                   grain: 0.028, autoRot: 0.06 };
+                   grain: 0.028, autoRot: 0.06, metaBalls: 1, mono: 0 };
   var P = Object.assign({}, DEFAULTS);
+
+  var TOGGLES = [
+    { k: 'metaBalls', label: 'Metaballs' },
+    { k: 'mono', label: 'Monochrome' }
+  ];
 
   var SLIDERS = [
     { k: 'twistSpeed', label: 'Twist speed', min: 0,    max: 3,    step: 0.01,  fmt: function (v) { return v.toFixed(2); } },
@@ -428,6 +504,11 @@ void main() {
 
   var panel = document.getElementById('panel');
   var sliderEls = {};
+  var togEls = {};
+  function applyToggle(k) {
+    P[k] = P[k] ? 1 : 0;
+    togEls[k].classList.toggle('on', P[k] === 1);
+  }
   (function buildPanel() {
     var header = document.createElement('header');
     header.innerHTML = '<span>Parameters</span><span class="chev">&#9662;</span>';
@@ -435,6 +516,23 @@ void main() {
     body.className = 'body';
     header.addEventListener('click', function () {
       panel.classList.toggle('collapsed');
+    });
+    TOGGLES.forEach(function (tg) {
+      var row = document.createElement('div');
+      row.className = 'tog';
+      var name = document.createElement('span');
+      name.textContent = tg.label;
+      var sw = document.createElement('span');
+      sw.className = 'sw';
+      row.appendChild(name);
+      row.appendChild(sw);
+      row.addEventListener('click', function () {
+        P[tg.k] = P[tg.k] ? 0 : 1;
+        applyToggle(tg.k);
+      });
+      togEls[tg.k] = row;
+      body.appendChild(row);
+      applyToggle(tg.k);
     });
     SLIDERS.forEach(function (s) {
       var row = document.createElement('div');
@@ -469,6 +567,7 @@ void main() {
         sliderEls[s.k].input.value = DEFAULTS[s.k];
         sliderEls[s.k].val.textContent = sliderEls[s.k].fmt(DEFAULTS[s.k]);
       });
+      TOGGLES.forEach(function (tg) { applyToggle(tg.k); });
     });
     body.appendChild(reset);
     panel.appendChild(header);
@@ -607,6 +706,8 @@ void main() {
     gl.uniform1f(U.u_shockAmp, P.shockAmp);
     gl.uniform1f(U.u_exposure, P.exposure);
     gl.uniform1f(U.u_grain, P.grain);
+    gl.uniform1f(U.u_meta, P.metaBalls);
+    gl.uniform1f(U.u_mono, P.mono);
     for (var i = 0; i < 3; i++) {
       var s = shocks[i];
       var active = (t - s.t) > 0 && (t - s.t) < 2.2 ? 1 : 0;
