@@ -1,0 +1,208 @@
+build a single html file where this playbook is rendered using webgl (maybe also three.js if needed) .. 
+```
+Here is a detailed, structured **Scene-by-Scene Playbook** specifying the visual choreography, rendering effects, color palettes, geometry, and camera directions for recreating the demo **"Second Reality" (Future Crew, Assembly 1993)**.
+
+---
+
+# Production Overview & Style Guide
+* **Aesthetic Era:** Golden Age PC DOS Demoscene (320×200/VGA, 256 indexed colors, 4:3 aspect ratio).
+* **Core Technical Milestones:** Real-time 3D flat/gouraud shading, software rendering, plasma generators, voxel raymarching, rotozoomers, refraction spheres, and tracked 4-channel / multi-channel tracker synth audio.
+
+---
+
+# Detailed Scene-by-Scene Playbook
+
+### Scene 1: Intro Cards & Dolby Screen
+* **Timestamp:** `00:00 – 00:38`
+* **Visual Description:**
+  * Clean black screen with white serif/classic typography centered.
+  * `00:16`: Text fades in: *"A Future Crew Production"*, pauses, fades out.
+  * `00:24`: Text fades in: *"First Presented at Assembly 93"*, fades out.
+  * `00:30`: Text fades in: *"in"* followed by the framed double-D *"DOLBY SURROUND"* logo, accompanied by spatial ambient sound design.
+
+---
+
+### Scene 2: 3D Spacecraft Flyover & Starfield
+* **Timestamp:** `00:38 – 01:48`
+* **Environment:** 
+  * Static background of an alien planet's horizon: dark blue/purple cratered mountain ridges against a dense field of twinkling white/cyan stars.
+* **Credits Overlay:**
+  * Centered serif text fades in/out in sequence:
+    * `00:48`: *Graphics: Marvel, Pixel*
+    * `00:56`: *Music: Purple Motion, Skaven*
+    * `01:04`: *Code: Psi, Trug, Wildfire*
+    * `01:13`: *Additional Design: Abyss, Gore*
+* **3D Animation:**
+  * `01:34`: A massive flat-shaded 3D wedge-shaped carrier (grey capital ship with grid panels) slides smoothly down from the top edge into view.
+  * `01:37`: A smaller fighter craft (curved wings, cockpit pod) swoops out, executes a corkscrew banking turn across the viewport, and shoots towards the horizon.
+  * `01:44`: A glowing orange explosion flash expands at the center of the horizon, blossoming into a full-screen whiteout flash.
+
+---
+
+### Scene 3: Title Splash – "Second Reality"
+* **Timestamp:** `01:48 – 01:59`
+* **Visual Description:**
+  * White flash fades to reveal an illustrated white/ice-blue muscular horned demon beast in a menacing crouch, framed by an arc of 3D blocky letters spelling **"SECOND REALITY"**.
+  * Dynamic palette cycling / light shimmer across the letters to the beat.
+  * Sharp cut to black.
+
+---
+
+### Scene 4: Morphing Polyhedron on Checkerboard
+* **Timestamp:** `01:59 – 02:35`
+* **Environment & Assets:**
+  * Floor: Perspective-projected purple-and-grey checkered plane receding into black infinite void.
+  * Object: Floating 3D polyhedron (dodecahedron/icosahedron) with Gouraud-shaded blue/white/grey triangular facets.
+* **Motion & Effect:**
+  * The polyhedron rotates on multiple axes while bouncing up and down rhythmically.
+  * `02:16`: A larger, translucent red wireframe/flat-shaded faceted outer shell forms around the blue polyhedron, enclosing it while both rotate independently with real-time sorting and transparency simulation.
+  * The object scales down and fades into the distance.
+
+---
+
+### Scene 5: 3D Dot Tunnel / Particle Vortex
+* **Timestamp:** `02:35 – 02:50`
+* **Visual Description:**
+  * Pitch-black background populated entirely by concentric rings composed of luminous white/cyan points of light.
+  * The rings align along a sweeping, curved 3D spline trajectory, forming an undulating particle tube/tunnel that bends and rotates toward the viewer like a warp vortex.
+
+---
+
+### Scene 6: Circular Interference & Moiré Ripples
+* **Timestamp:** `02:50 – 03:10`
+* **Visual Description:**
+  * Concentric circular ripples in cyan/black expand outward from center.
+  * A second ripple generator is introduced, creating high-frequency mathematical moiré interference patterns.
+  * Transitions into complex swirling purple/black/white sinusoidal chessboard distortion waves.
+
+---
+
+### Scene 7: High-Speed Diagonal Plasma ("Get Down")
+* **Timestamp:** `03:10 – 03:40`
+* **Visual Description:**
+  * Audio sample: *"Get down!"*
+  * Fast-moving, multi-layered diagonal interference lines and raster bars shearing across the screen.
+  * Color palette shifts dynamically between bright white, lilac, violet, and deep purple in crosshatch and diamond grid formations synced to fast-tempo breakbeats.
+
+---
+
+### Scene 8: Pixel Art Showcase – Ogre Warrior
+* **Timestamp:** `03:40 – 03:54`
+* **Visual Description:**
+  * Full-screen 256-color hand-drawn pixel artwork of a muscular golden-brown armored ogre/troll warrior with a mohawk, metal plate armor, and wrist blades standing atop a craggy rock with snowy peaks in the background.
+  * `03:47`: The image letterboxes horizontally and collapses into a single line/dot before vanishing into black.
+
+---
+
+### Scene 9: Voxel Tree & Atmospheric Landscape Flyover
+* **Timestamp:** `03:54 – 04:23`
+* **Visual Description:**
+  * Foreground: High-detail polygon/textured oak tree with green foliage anchored in the right/top foreground.
+  * Background: Camera glides low over a misty, volumetric purple/blue liquid terrain with undulating rolling fog banks and light reflections rendered beneath the canopy.
+
+---
+
+### Scene 10: Pentagram Demon, Refraction Lens & Rotozoomer
+* **Timestamp:** `04:23 – 05:09`
+* **Visual Description:**
+  * Static pixel art portrait: A bald, demonic face with glowing yellow eyes and a pentagram etched on its forehead, flanked by blue floating orbs.
+  * **Refraction Lens (`04:31`):** A 3D transparent glass bubble/magnification sphere orbits across the face, dynamically distorting and refracting the underlying portrait in real time.
+  * Audio sample (`04:39`): *"I am not an atomic playboy."*
+  * **Rotozoomer (`04:41`):** The camera rapidly dives into the demon's forehead, seamlessly converting the texture into an infinite tiled grid of demon heads spinning, rotating, zooming in/out, and pulsating to the beat.
+
+---
+
+### Scene 11: Smooth Color Sine Plasma
+* **Timestamp:** `05:09 – 05:48`
+* **Visual Description:**
+  * Audio sample: *"Get down!"*
+  * Classic 2D/3D sine-lookup plasma: smooth, fluid, cloud-like organic waves shifting continuously through vivid hues (electric blue, deep magenta, fiery orange, emerald green, cyan).
+  * Framed in a widescreen letterbox, smoothly transitioning into swirling dark smoke before dissolving.
+
+---
+
+### Scene 12: Plasma-Mapped 3D Rotating Cube
+* **Timestamp:** `05:48 – 06:18`
+* **Visual Description:**
+  * A 3D polyhedral cube spinning freely on XYZ axes against pure black void.
+  * Every face of the cube is actively mapped with real-time dynamic animated plasma textures:
+    * Face 1: Blue/white electric wave plasma.
+    * Face 2: Red/yellow/orange fiery heat plasma.
+    * Face 3: Green/purple organic plasma.
+
+---
+
+### Scene 13: 3D Spiral Point Cloud & Lissajous Helix
+* **Timestamp:** `06:18 – 06:53`
+* **Visual Description:**
+  * Geometric floor with real-time mirrored reflection below a dark horizon.
+  * Luminous cyan point particles trace out a rotating 3D double helix / Lissajous ribbon that twists vertically.
+  * `06:33`: The particles morph into an umbrella/fountain-like cylinder shape, rotating smoothly before exploding outward into a dispersed gravity scatter.
+
+---
+
+### Scene 14: Raytraced Pool, Liquid Ripples & The Falling Sword
+* **Timestamp:** `06:53 – 07:24`
+* **Visual Description:**
+  * Environment: Deep sapphire-blue reflective liquid pool with concentric expanding surface ripples and floating chrome spheres reflecting the scene.
+  * Audio sample: *"Ten seconds to transmission... transmission..."*
+  * `07:05`: A streak of fire / burning comet enters from the upper left, arcing down toward the center.
+  * `07:11`: The comet materializes into an ornate 3D broadsword with a green/gold hilt spinning in mid-air, piercing into the ripple center and dissolving into a burst of sparkling water/light pixels.
+
+---
+
+### Scene 15: Voxel Space Mountain Flyover
+* **Timestamp:** `07:24 – 07:53`
+* **Visual Description:**
+  * Real-time 3D voxel heightmap engine (Voxel Space technique).
+  * High-speed camera flyover skimming over endless rolling hills and valleys in shades of royal blue, indigo, and violet against a black sky.
+
+---
+
+### Scene 16: Pixel Art Showcase – Valkyrie on Beast
+* **Timestamp:** `07:53 – 08:06`
+* **Visual Description:**
+  * High-resolution vertical pixel art portrait of a blonde female warrior (Valkyrie) in steel plate armor wielding a dagger, riding atop an aggressive, armored white tiger/polar beast secured with chains.
+
+---
+
+### Scene 17: 3D Flat-Shaded City Canyon Flight
+* **Timestamp:** `08:06 – 09:02`
+* **Visual Description:**
+  * Minimalist 3D vector/polygon cityscape rendered with flat-shaded pastel building facades (grey, lavender, light cyan) and black ground streets.
+  * A futuristic dual-wing glider aircraft navigates sharp turns through urban canyons:
+    * Third-person chase camera following behind.
+    * High-angle flyover perspective looking down between rooftops.
+  * `08:52`: The camera follows the craft out into open space as building blocks assemble dynamically to form the extruded 3D text **"Future Crew"**.
+
+---
+
+### Scene 18: 3D Chrome Hex Nuts Logo
+* **Timestamp:** `09:02 – 09:10`
+* **Visual Description:**
+  * Two raytraced / high-specular metallic hexagonal bolt nuts resting against each other with beveled text embossed: **"FUTURE"** on the upper nut and **"CREW"** on the lower nut.
+
+---
+
+### Scene 19: Picture-in-Picture Multi-Window Credits
+* **Timestamp:** `09:10 – 11:00`
+* **Visual Description:**
+  * A synchronized retrospective: each musical theme and visual part from the entire demo plays inside a moving sub-window/picture-in-picture box while bold white typography displays credits for that specific part:
+    * *Graphics: Marvel / Pixel*
+    * *Music: Purple Motion / Skaven*
+    * *Code: Psi / Wildfire / Trug*
+  * The sub-windows smoothly pan across the screen and transition on musical phrase boundaries.
+
+---
+
+### Scene 20: Outro Scroll & Sponsor Appreciation
+* **Timestamp:** `11:00 – 11:24`
+* **Visual Description:**
+  * Classic vertical credit roll in white serif text on pure black:
+    * *"Second Reality"*
+    * *"Copyright (C) 1993 by the Future Crew"*
+    * *"This demo won the Assembly'93 annual international demo competition held in Finland, summer 1993."*
+    * Sponsor thank-yous (*Advanced Gravis, Canada; Epic MegaGames, USA; Waite Group Press, USA; Terton, Finland; HiCompu, Finland; Toptronics, Finland*).
+  * Fades to black.
+```
+

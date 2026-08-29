@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Second Reality (Future Crew 1993) - WebGL Playbook Tribute</title>
+  <!-- Three.js r128 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --dos-blue: #0000aa;
+      --fc-gold: #ffd700;
+      --fc-cyan: #00ffff;
+      --fc-purple: #a855f7;
+      --ui-bg: rgba(10, 12, 20, 0.85);
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace, 'Lucida Console';
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #viewport-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: calc(100vh * (4 / 3));
+      max-height: calc(100vw * (3 / 4));
+      aspect-ratio: 4 / 3;
+      background: #000;
+      box-shadow: 0 0 50px rgba(0, 255, 255, 0.15), 0 0 100px rgba(120, 0, 255, 0.1);
+      overflow: hidden;
+    }
+
+    #webgl-canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    /* CRT & VGA Scanline Shader Overlay */
+    .crt-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%),
+                  linear-gradient(90deg, rgba(255,0,0,0.03), rgba(0,255,0,0.01), rgba(0,0,255,0.03));
+      background-size: 100% 3px, 6px 100%;
+      z-index: 10;
+      opacity: 0.75;
+      transition: opacity 0.3s ease;
+    }
+    .crt-vignette {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      box-shadow: inset 0 0 80px rgba(0,0,0,0.85);
+      z-index: 11;
+    }
+
+    /* GUI Overlay */
+    #ui-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      padding: 14px 20px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      text-shadow: 0 2px 4px #000, 0 0 8px var(--fc-cyan);
+    }
+
+    .demo-title {
+      font-size: 1.15rem;
+      font-weight: bold;
+      letter-spacing: 2px;
+      color: #fff;
+    }
+    .demo-sub {
+      font-size: 0.72rem;
+      color: var(--fc-gold);
+      letter-spacing: 1px;
+      margin-top: 2px;
+    }
+    .scene-badge {
+      background: var(--ui-bg);
+      border: 1px solid rgba(0, 255, 255, 0.4);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      color: #a5f3fc;
+      box-shadow: 0 0 10px rgba(0,255,255,0.2);
+    }
+
+    /* Start / Splash Overlay */
+    #start-modal {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(4, 5, 12, 0.94);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #start-modal h1 {
+      font-size: 2.2rem;
+      color: #fff;
+      text-shadow: 0 0 15px #00ffff, 0 0 30px #bd00ff;
+      letter-spacing: 4px;
+      margin-bottom: 6px;
+    }
+    #start-modal h3 {
+      font-size: 1rem;
+      color: var(--fc-gold);
+      margin-bottom: 18px;
+      letter-spacing: 2px;
+    }
+    #start-modal p {
+      max-width: 520px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: linear-gradient(135deg, #1e1b4b, #3b0764);
+      border: 1px solid var(--fc-cyan);
+      color: #fff;
+      padding: 10px 22px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: bold;
+      letter-spacing: 2px;
+      border-radius: 4px;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+    }
+    .btn:hover {
+      background: linear-gradient(135deg, #2e1065, #06b6d4);
+      box-shadow: 0 0 25px rgba(0, 255, 255, 0.6);
+      transform: scale(1.03);
+    }
+
+    /* Bottom Control Bar */
+    .controls-panel {
+      pointer-events: auto;
+      background: var(--ui-bg);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+    }
+
+    .timeline-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .time-txt {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      min-width: 80px;
+      font-variant-numeric: tabular-nums;
+    }
+    .slider {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 3px;
+      background: #334155;
+      outline: none;
+      cursor: pointer;
+    }
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--fc-cyan);
+      box-shadow: 0 0 8px #00ffff;
+      cursor: pointer;
+    }
+
+    .buttons-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 6px;
+    }
+    .small-btn {
+      padding: 4px 10px;
+      font-size: 0.7rem;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #e2e8f0;
+      border-radius: 3px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .small-btn:hover {
+      background: #334155;
+      border-color: var(--fc-cyan);
+    }
+    .small-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    select.scene-select {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      font-family: inherit;
+      font-size: 0.7rem;
+      padding: 3px 6px;
+      border-radius: 3px;
+      cursor: pointer;
+      outline: none;
+      max-width: 230px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="viewport-container">
+    <canvas id="webgl-canvas"></canvas>
+    
+    <!-- CRT Scanlines & Vignette for pure 90s VGA Demoscene Feel -->
+    <div class="crt-overlay" id="crt-fx"></div>
+    <div class="crt-vignette"></div>
+
+    <!-- UI Overlay Layer -->
+    <div id="ui-layer">
+      <div class="top-bar">
+        <div>
+          <div class="demo-title">SECOND REALITY</div>
+          <div class="demo-sub">FUTURE CREW • ASSEMBLY 1993 PLAYBOOK</div>
+        </div>
+        <div class="scene-badge" id="scene-badge">Scene 1: Intro Cards</div>
+      </div>
+
+      <div class="controls-panel">
+        <div class="timeline-container">
+          <span class="time-txt" id="time-display">00:00 / 11:24</span>
+          <input type="range" min="0" max="684" step="0.25" value="0" class="slider" id="time-slider">
+        </div>
+        <div class="buttons-row">
+          <div class="btn-group">
+            <button class="small-btn" id="play-btn">▶ PLAY</button>
+            <button class="small-btn" id="prev-btn">⏮ PREV</button>
+            <button class="small-btn" id="next-btn">NEXT ⏭</button>
+            <button class="small-btn" id="speed-btn">1.0x</button>
+          </div>
+          <div class="btn-group">
+            <select class="scene-select" id="scene-selector"></select>
+            <button class="small-btn" id="crt-toggle">CRT: ON</button>
+            <button class="small-btn" id="audio-toggle">AUDIO: ON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Intro Click-to-Start Modal -->
+    <div id="start-modal">
+      <h1>SECOND REALITY</h1>
+      <h3>FUTURE CREW (ASSEMBLY 1993)</h3>
+      <p>
+        Full 20-Scene Real-Time WebGL &amp; Web Audio Recreation.<br>
+        Faithfully choreographing the 3D polyhedra, voxel mountains, rotozoomers, plasma cubes, 
+        interference moirés, falling broadswords, and tracker synth music.
+      </p>
+      <button class="btn" id="start-btn">▶ START DEMO PLAYBOOK</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       PLAYBOOK SCENE SCHEDULE DEFINITIONS (00:00 - 11:24 = 684 SECONDS)
+       ========================================================================= */
+    const SCENES = [
+      { id: 1,  name: "1. Intro & Dolby Surround",     start: 0,   end: 38  },
+      { id: 2,  name: "2. Spacecraft Flyover",         start: 38,  end: 108 },
+      { id: 3,  name: "3. Title Splash & Beast",       start: 108, end: 119 },
+      { id: 4,  name: "4. Morphing Polyhedron Floor",  start: 119, end: 155 },
+      { id: 5,  name: "5. 3D Dot Tunnel Vortex",       start: 155, end: 170 },
+      { id: 6,  name: "6. Circular Moiré Waves",       start: 170, end: 190 },
+      { id: 7,  name: "7. Diagonal 'Get Down' Plasma", start: 190, end: 220 },
+      { id: 8,  name: "8. Pixel Art: Ogre Warrior",    start: 220, end: 234 },
+      { id: 9,  name: "9. Voxel Tree Landscape",       start: 234, end: 263 },
+      { id: 10, name: "10. Demon Lens & Rotozoomer",   start: 263, end: 309 },
+      { id: 11, name: "11. Smooth Sine Plasma",        start: 309, end: 348 },
+      { id: 12, name: "12. Plasma 3D Rotating Cube",   start: 348, end: 378 },
+      { id: 13, name: "13. Spiral Point Lissajous",    start: 378, end: 413 },
+      { id: 14, name: "14. Raytraced Pool & Sword",    start: 413, end: 444 },
+      { id: 15, name: "15. Voxel Space Mountain",      start: 444, end: 473 },
+      { id: 16, name: "16. Pixel Art: Valkyrie",       start: 473, end: 486 },
+      { id: 17, name: "17. 3D City Canyon Flight",     start: 486, end: 542 },
+      { id: 18, name: "18. Chrome Hex Nuts Logo",      start: 542, end: 550 },
+      { id: 19, name: "19. Multi-Window PIP Credits",  start: 550, end: 660 },
+      { id: 20, name: "20. Outro Scroll & Sponsors",   start: 660, end: 684 }
+    ];
+
+    const TOTAL_DURATION = 684;
+
+    /* =========================================================================
+       AUDIO SYNTHESIZER ENGINE (TRACKER / MULTI-CHANNEL FM & CHIPTUNE)
+       Synthesizes the iconic Purple Motion & Skaven S3M tracker aesthetics
+       ========================================================================= */
+    class DemoSynth {
+      constructor() {
+        this.ctx = null;
+        this.isPlaying = false;
+        this.tempo = 130;
+        this.nextNoteTime = 0;
+        this.step = 0;
+        this.timerID = null;
+        this.gainMaster = null;
+        this.reverbNode = null;
+      }
+
+      init() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioContext();
+        this.gainMaster = this.ctx.createGain();
+        this.gainMaster.gain.value = 0.45;
+        this.gainMaster.connect(this.ctx.destination);
+      }
+
+      start() {
+        if (!this.ctx) this.init();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.isPlaying = true;
+        this.nextNoteTime = this.ctx.currentTime + 0.05;
+        this.step = 0;
+        this.scheduler();
+      }
+
+      stop() {
+        this.isPlaying = false;
+        if (this.timerID) clearTimeout(this.timerID);
+      }
+
+      setVolume(val) {
+        if (this.gainMaster) this.gainMaster.gain.value = val;
+      }
+
+      scheduler() {
+        if (!this.isPlaying) return;
+        while (this.nextNoteTime < this.ctx.currentTime + 0.1) {
+          this.playStep(this.step, this.nextNoteTime);
+          const secondsPerBeat = 60.0 / (this.tempo * 2);
+          this.nextNoteTime += secondsPerBeat;
+          this.step = (this.step + 1) % 64;
+        }
+        this.timerID = setTimeout(() => this.scheduler(), 25);
+      }
+
+      playStep(step, time) {
+        const currentSec = state.currentTime;
+        // Adjust musical mood dynamically based on scene
+        if (currentSec < 38) {
+          // Scene 1: Ambient Space pad & Dolby chime
+          if (step % 16 === 0) this.playTone(110, time, 'sine', 1.8, 0.15);
+          if (step % 32 === 16) this.playTone(164.8, time, 'sine', 2.0, 0.12);
+        } else if (currentSec >= 38 && currentSec < 108) {
+          // Scene 2: Heroic Fanfare / Spacecraft theme
+          const notes = [130.81, 196.00, 261.63, 329.63, 392.00, 523.25];
+          const n = notes[step % notes.length];
+          if (step % 2 === 0) this.playTone(n, time, 'sawtooth', 0.25, 0.1);
+          if (step % 8 === 0) this.playKick(time);
+        } else if (currentSec >= 108 && currentSec < 119) {
+          // Scene 3: Title Splash / Heavy beat
+          if (step % 4 === 0) this.playKick(time);
+          if (step % 4 === 2) this.playSnare(time);
+          if (step % 2 === 0) this.playTone(65.4, time, 'sawtooth', 0.18, 0.2);
+        } else if (currentSec >= 190 && currentSec < 220) {
+          // Scene 7: High Speed "Get Down" fast arpeggios
+          const arp = [220, 261.6, 329.6, 392, 440, 523.2, 659.2, 783.9];
+          this.playTone(arp[step % arp.length], time, 'square', 0.08, 0.15);
+          if (step % 4 === 0) this.playKick(time);
+          if (step % 4 === 2) this.playSnare(time);
+        } else if (currentSec >= 444 && currentSec < 473) {
+          // Scene 15: Voxel Mountain Flying Theme
+          const bass = [55, 55, 73.4, 82.4, 65.4, 65.4, 98, 82.4];
+          if (step % 4 === 0) this.playTone(bass[(step/4)%bass.length], time, 'triangle', 0.4, 0.3);
+          if (step % 2 === 0) this.playHiHat(time);
+          if (step % 8 === 4) this.playSnare(time);
+        } else {
+          // Standard classic demoscene tracker groove
+          const scale = [110, 130.8, 146.8, 164.8, 196, 220, 246.9, 261.6];
+          const bassNote = scale[(step / 2 | 0) % scale.length];
+          if (step % 2 === 0) this.playTone(bassNote, time, 'sawtooth', 0.12, 0.12);
+          if (step % 4 === 0) this.playKick(time);
+          if (step % 8 === 4) this.playSnare(time);
+          if (step % 2 === 1) this.playHiHat(time);
+        }
+      }
+
+      playTone(freq, time, type = 'sawtooth', dur = 0.2, gainVal = 0.2) {
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, time);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(freq * 4, time);
+          filter.frequency.exponentialRampToValueAtTime(100, time + dur);
+
+          gain.gain.setValueAtTime(gainVal, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.gainMaster);
+
+          osc.start(time);
+          osc.stop(time + dur);
+        } catch(e) {}
+      }
+
+      playKick(time) {
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.frequency.setValueAtTime(140, time);
+          osc.frequency.exponentialRampToValueAtTime(32, time + 0.12);
+          gain.gain.setValueAtTime(0.4, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
+          osc.connect(gain);
+          gain.connect(this.gainMaster);
+          osc.start(time);
+          osc.stop(time + 0.12);
+        } catch(e) {}
+      }
+
+      playSnare(time) {
+        try {
+          const bufferSize = this.ctx.sampleRate * 0.1;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(800, time);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.25, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.1);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.gainMaster);
+          noise.start(time);
+        } catch(e) {}
+      }
+
+      playHiHat(time) {
+        try {
+          const bufferSize = this.ctx.sampleRate * 0.04;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(5000, time);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.08, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.gainMaster);
+          noise.start(time);
+        } catch(e) {}
+      }
+    }
+
+    const synth = new DemoSynth();
+
+    /* =========================================================================
+       GLOBAL APP STATE & RENDER ENGINE SETUP
+       ========================================================================= */
+    const state = {
+      currentTime: 0,
+      isPlaying: false,
+      playbackRate: 1.0,
+      audioEnabled: true,
+      crtEnabled: true,
+      activeSceneId: 1
+    };
+
+    const canvas = document.getElementById('webgl-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false });
+    renderer.setSize(320, 240, false);
+    renderer.setPixelRatio(1);
+    renderer.autoClear = false;
+
+    // Main 3D Camera & Scene
+    const camera = new THREE.PerspectiveCamera(60, 4 / 3, 0.1, 1000);
+    camera.position.set(0, 0, 10);
+
+    // 2D Orthographic Setup for 2D Shaders / Sprites
+    const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const orthoScene = new THREE.Scene();
+    const orthoQuadGeo = new THREE.PlaneGeometry(2, 2);
+
+    /* =========================================================================
+       PROCEDURAL TEXTURES & PIXEL ART GENERATORS
+       ========================================================================= */
+    // Helper to generate 2D canvas pixel art
+    function createPixelArtTexture(drawCallback, width = 320, height = 240) {
+      const cvs = document.createElement('canvas');
+      cvs.width = width;
+      cvs.height = height;
+      const ctx = cvs.getContext('2d');
+      drawCallback(ctx, width, height);
+      const texture = new THREE.CanvasTexture(cvs);
+      texture.magFilter = THREE.NearestFilter;
+      texture.minFilter = THREE.NearestFilter;
+      return texture;
+    }
+
+    // 1. Ogre Warrior Hand-drawn 256 color art (Scene 8)
+    const ogreTexture = createPixelArtTexture((ctx, w, h) => {
+      // Sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#1e1b4b');
+      sky.addColorStop(0.6, '#6b21a8');
+      sky.addColorStop(1, '#ea580c');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Snowy craggy mountain background
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.7);
+      ctx.lineTo(w * 0.3, h * 0.35);
+      ctx.lineTo(w * 0.5, h * 0.55);
+      ctx.lineTo(w * 0.8, h * 0.25);
+      ctx.lineTo(w, h * 0.65);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.fill();
+
+      // Rocky cliff
+      ctx.fillStyle = '#292524';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.1, h);
+      ctx.lineTo(w * 0.3, h * 0.65);
+      ctx.lineTo(w * 0.75, h * 0.68);
+      ctx.lineTo(w * 0.9, h);
+      ctx.fill();
+
+      // Ogre Warrior Silhouette & Plate Armor Details
+      ctx.fillStyle = '#b45309'; // Golden brown muscular skin
+      ctx.fillRect(w * 0.44, h * 0.35, w * 0.12, h * 0.3); // Torso
+
+      // Armor plates
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(w * 0.42, h * 0.4, w * 0.16, h * 0.12);
+      ctx.fillStyle = '#f87171'; // Red mohawk
+      ctx.fillRect(w * 0.48, h * 0.22, w * 0.04, h * 0.1);
+
+      // Head
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(w * 0.46, h * 0.27, w * 0.08, h * 0.09);
+
+      // Fierce glowing eyes
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(w * 0.48, h * 0.30, 2, 2);
+      ctx.fillRect(w * 0.51, h * 0.30, 2, 2);
+
+      // Metal wrist blades & broad shoulders
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.36, h * 0.48);
+      ctx.lineTo(w * 0.32, h * 0.32);
+      ctx.lineTo(w * 0.40, h * 0.45);
+      ctx.fill();
+    });
+
+    // 2. Pentagram Demon Face Portrait (Scene 10)
+    const demonPortraitTexture = createPixelArtTexture((ctx, w, h) => {
+      ctx.fillStyle = '#05050a';
+      ctx.fillRect(0, 0, w, h);
+
+      // Sinister radial glow
+      const rad = ctx.createRadialGradient(w/2, h/2, 10, w/2, h/2, 120);
+      rad.addColorStop(0, '#581c87');
+      rad.addColorStop(1, '#000000');
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Demon Bald Head Contour
+      ctx.fillStyle = '#a8a29e';
+      ctx.beginPath();
+      ctx.ellipse(w/2, h/2 + 10, 60, 75, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Etched Red Pentagram on Forehead
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.5;
+      const px = w/2, py = h/2 - 35, pr = 20;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const ang = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+        const x = px + pr * Math.cos(ang);
+        const y = py + pr * Math.sin(ang);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      // Glowing Yellow Demon Eyes
+      ctx.fillStyle = '#facc15';
+      ctx.shadowColor = '#eab308';
+      ctx.shadowBlur = 10;
+      ctx.fillRect(w/2 - 30, h/2 - 5, 14, 6);
+      ctx.fillRect(w/2 + 16, h/2 - 5, 14, 6);
+      ctx.shadowBlur = 0;
+
+      // Dark sunken grimace
+      ctx.fillStyle = '#1c1917';
+      ctx.beginPath();
+      ctx.ellipse(w/2, h/2 + 45, 24, 8, 0, 0, Math.PI);
+      ctx.fill();
+
+      // Glowing blue floating orbs
+      ctx.fillStyle = '#38bdf8';
+      ctx.shadowColor = '#0284c7';
+      ctx.shadowBlur = 15;
+      ctx.beginPath(); ctx.arc(w/2 - 90, h/2, 12, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w/2 + 90, h/2, 12, 0, Math.PI*2); ctx.fill();
+    });
+
+    // 3. Valkyrie on Armored Polar Beast (Scene 16)
+    const valkyrieTexture = createPixelArtTexture((ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#0f172a');
+      grad.addColorStop(0.7, '#1e293b');
+      grad.addColorStop(1, '#475569');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Polar beast body
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5, h * 0.72, 85, 45, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Beast roaring jaw & sharp fangs
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(w * 0.75, h * 0.65, 20, 0, Math.PI * 0.8);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(w * 0.73, h * 0.64, 8, 4);
+
+      // Valkyrie Golden Hair & Steel Plate Armor
+      ctx.fillStyle = '#fde047'; // Blonde hair
+      ctx.fillRect(w * 0.44, h * 0.32, 22, 28);
+      ctx.fillStyle = '#fbcfe8'; // Face
+      ctx.fillRect(w * 0.46, h * 0.34, 16, 15);
+      ctx.fillStyle = '#e2e8f0'; // Silver breastplate
+      ctx.fillRect(w * 0.43, h * 0.47, 24, 25);
+      // Dagger raised high
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(w * 0.38, h * 0.22, 4, 25);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(w * 0.34, h * 0.42, 12, 4);
+    });
+
+    // 4. Title Splash Beast & Letters (Scene 3)
+    const titleSplashTexture = createPixelArtTexture((ctx, w, h) => {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+
+      // Horned Blue Ice Demon Beast in Menacing Crouch
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.3, h * 0.85);
+      ctx.lineTo(w * 0.5, h * 0.4);
+      ctx.lineTo(w * 0.7, h * 0.85);
+      ctx.fill();
+
+      // Curved Horns
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.arc(w * 0.42, h * 0.42, 25, Math.PI, Math.PI * 1.6);
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w * 0.58, h * 0.42, 25, Math.PI * 1.4, 0);
+      ctx.stroke();
+
+      // Bold 3D Block Text "SECOND REALITY"
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 24px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.shadowColor = '#00ffff';
+      ctx.shadowBlur = 12;
+      ctx.fillText('S E C O N D   R E A L I T Y', w / 2, h * 0.3);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '700 13px "Courier New", monospace';
+      ctx.fillText('FUTURE CREW • 1993', w / 2, h * 0.92);
+    });
+
+    /* =========================================================================
+       SHADER MATERIALS (Voxel, Moiré, Plasmas, Rotozoom, Water Raytracing)
+       ========================================================================= */
+
+    // Generic Custom Dynamic Shader Builder
+    function createScreenShader(fragmentSrc, uniforms = {}) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          u_time: { value: 0 },
+          u_resolution: { value: new THREE.Vector2(320, 240) },
+          ...uniforms
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: fragmentSrc,
+        depthTest: false,
+        depthWrite: false
+      });
+    }
+
+    // 1. Moiré Interference & Checker Sinusoid (Scene 6)
+    const moireMat = createScreenShader(`
+      uniform float u_time;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        p.x *= 1.333;
+        
+        // Two expanding ripple centers
+        vec2 c1 = vec2(sin(u_time * 0.8) * 0.3, cos(u_time * 0.6) * 0.2);
+        vec2 c2 = vec2(-sin(u_time * 0.7) * 0.3, -cos(u_time * 0.9) * 0.2);
+        
+        float d1 = length(p - c1);
+        float d2 = length(p - c2);
+        
+        float w1 = sin(d1 * 40.0 - u_time * 6.0);
+        float w2 = sin(d2 * 45.0 - u_time * 5.0);
+        float pattern = w1 * w2;
+        
+        // Swirling checkerboard distortion overlay
+        float chess = sin(p.x * 12.0 + sin(p.y * 8.0 + u_time * 2.0)) * sin(p.y * 12.0 + cos(p.x * 8.0 + u_time * 2.0));
+        
+        vec3 col = vec3(0.0);
+        if (pattern > 0.0) col += vec3(0.0, 0.8, 1.0) * pattern;
+        else col += vec3(0.7, 0.1, 0.9) * (-pattern);
+        
+        col += vec3(chess * 0.3);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `);
+
+    // 2. High-speed Diagonal Plasma & Raster Bars (Scene 7)
+    const diagonalPlasmaMat = createScreenShader(`
+      uniform float u_time;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv;
+        float t = u_time * 4.0;
+        
+        float v = sin(p.x * 10.0 + p.y * 15.0 + t);
+        v += sin((p.x - p.y) * 12.0 - t * 1.5);
+        v += sin(length(p - 0.5) * 20.0 + t);
+        
+        // Lilac, violet, deep purple, white raster palette
+        vec3 col = vec3(
+          0.5 + 0.5 * sin(v + 0.0),
+          0.3 + 0.5 * sin(v + 2.094),
+          0.8 + 0.5 * sin(v + 4.188)
+        );
+        
+        // Raster bars scanlines
+        float bar = sin(p.y * 60.0 + t * 3.0);
+        col *= (0.8 + 0.2 * bar);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `);
+
+    // 3. Smooth Sine Organic Plasma (Scene 11)
+    const sinePlasmaMat = createScreenShader(`
+      uniform float u_time;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 4.0;
+        float t = u_time * 1.5;
+        
+        float v1 = sin(p.x + t);
+        float v2 = sin(p.y + t * 1.2);
+        float v3 = sin(p.x + p.y + t);
+        float cx = p.x + sin(t / 2.0) * 2.0;
+        float cy = p.y + cos(t / 3.0) * 2.0;
+        float v4 = sin(sqrt(cx * cx + cy * cy + 1.0) + t * 2.0);
+        
+        float v = v1 + v2 + v3 + v4;
+        
+        // Vibrant dynamic demoscene palette
+        vec3 col = vec3(
+          sin(v * 3.1415 + 0.0) * 0.5 + 0.5,
+          sin(v * 3.1415 + 2.0) * 0.5 + 0.5,
+          sin(v * 3.1415 + 4.0) * 0.5 + 0.5
+        );
+        
+        // Widescreen cinematic letterbox
+        if (vUv.y < 0.12 || vUv.y > 0.88) col = vec3(0.0);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `);
+
+    // 4. Demon Rotozoomer with Lens Magnification (Scene 10)
+    const rotozoomMat = createScreenShader(`
+      uniform float u_time;
+      uniform sampler2D u_tex;
+      varying vec2 vUv;
+      void main() {
+        float t = u_time;
+        vec2 p = (vUv - 0.5) * 2.0;
+        
+        // Rotozoom rotation + zoom matrix
+        float angle = t * 0.8;
+        float zoom = 0.5 + 0.4 * sin(t * 1.2);
+        mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
+        vec2 uv = rot * p * zoom + vec2(0.5);
+        
+        // Dynamic Glass Magnification / Refraction Lens orbiting
+        vec2 lensPos = vec2(sin(t * 1.5) * 0.5, cos(t * 1.1) * 0.4);
+        float d = length(p - lensPos);
+        if (d < 0.35) {
+          float mag = sqrt(1.0 - (d / 0.35) * (d / 0.35));
+          uv += (p - lensPos) * (1.0 - mag) * 0.5;
+        }
+        
+        vec4 texCol = texture2D(u_tex, fract(uv));
+        gl_FragColor = texCol;
+      }
+    `, { u_tex: { value: demonPortraitTexture } });
+
+    // 5. Raytraced Reflective Liquid Pool & Concentric Ripples (Scene 14)
+    const waterPoolMat = createScreenShader(`
+      uniform float u_time;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float t = u_time * 2.0;
+        
+        // Concentric expanding liquid ripples
+        float d = length(p);
+        float ripple = sin(d * 30.0 - t * 4.0) / (d * 8.0 + 1.0);
+        
+        vec2 normal = normalize(p) * ripple;
+        vec3 lightDir = normalize(vec3(0.5, 0.8, 1.0));
+        vec3 viewDir = vec3(0.0, 0.0, 1.0);
+        
+        // Sapphire blue base pool color
+        vec3 baseCol = vec3(0.02, 0.1, 0.35) + vec3(0.0, 0.2, 0.4) * (1.0 - d * 0.7);
+        
+        // Chrome Sphere Reflection
+        vec2 sphCenter = vec2(sin(t*0.5)*0.4, cos(t*0.7)*0.3);
+        float sphD = length(p - sphCenter);
+        if (sphD < 0.28) {
+          vec3 sphN = vec3((p - sphCenter)/0.28, sqrt(max(0.0, 1.0 - (sphD/0.28)*(sphD/0.28))));
+          float spec = pow(max(0.0, dot(reflect(-lightDir, sphN), viewDir)), 16.0);
+          baseCol = mix(vec3(0.8, 0.85, 0.95), vec3(1.0), spec);
+        } else {
+          baseCol += vec3(ripple * 0.8);
+        }
+        
+        gl_FragColor = vec4(baseCol, 1.0);
+      }
+    `);
+
+    // 6. Voxel Space Mountain Raymarching Heightmap Engine (Scene 15)
+    const voxelMountainMat = createScreenShader(`
+      uniform float u_time;
+      varying vec2 vUv;
+      
+      // Procedural height generator for Voxel Space hills
+      float getTerrainHeight(vec2 p) {
+        return sin(p.x * 0.15) * cos(p.y * 0.15) * 1.5 
+             + sin(p.x * 0.35 + p.y * 0.2) * 0.8
+             + cos(length(p) * 0.1) * 0.5;
+      }
+
+      void main() {
+        vec2 uv = vUv;
+        if (uv.y < 0.35) {
+          // Dark twilight sky with twinkling stars
+          gl_FragColor = vec4(0.02, 0.02, 0.08, 1.0);
+          return;
+        }
+
+        // Raymarching over rolling voxel landscape
+        float speed = u_time * 8.0;
+        float screenX = (uv.x - 0.5) * 2.0;
+        float screenY = (uv.y - 0.35) / 0.65;
+        
+        float depth = 1.0 / (screenY + 0.001);
+        vec2 worldPos = vec2(screenX * depth * 0.8, depth * 2.0 + speed);
+        
+        float h = getTerrainHeight(worldPos);
+        
+        // Royal Blue, Indigo, Violet palette
+        vec3 col = mix(vec3(0.1, 0.0, 0.4), vec3(0.3, 0.1, 0.8), sin(worldPos.y * 0.2) * 0.5 + 0.5);
+        col += vec3(0.0, 0.4, 0.9) * (h * 0.3);
+        
+        // Distance fog fading to dark indigo horizon
+        col = mix(vec3(0.05, 0.02, 0.15), col, clamp(1.0 - depth * 0.04, 0.0, 1.0));
+        
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `);
+
+    /* =========================================================================
+       3D SCENE ASSETS & GEOMETRY BUILDERS
+       ========================================================================= */
+    const scenes3D = {};
+
+    // Helper to build 3D mesh collections
+    function init3DScenes() {
+      // --- SCENE 2: Spacecraft & Starfield ---
+      const sc2 = new THREE.Group();
+      // Dense starfield
+      const starGeo = new THREE.BufferGeometry();
+      const starCoords = [];
+      for (let i = 0; i < 800; i++) {
+        starCoords.push((Math.random() - 0.5) * 100, (Math.random() - 0.5) * 100, -20 - Math.random() * 80);
+      }
+      starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starCoords, 3));
+      const starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xccffff, size: 0.8 }));
+      sc2.add(starPoints);
+
+      // Distant alien horizon mountains
+      const mountainGeo = new THREE.PlaneGeometry(80, 20, 32, 16);
+      const mountainMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b, wireframe: true });
+      const mountain = new THREE.Mesh(mountainGeo, mountainMat);
+      mountain.position.set(0, -6, -30);
+      sc2.add(mountain);
+
+      // Huge flat-shaded wedge carrier capital ship
+      const carrierGeo = new THREE.ConeGeometry(8, 25, 4);
+      carrierGeo.rotateX(Math.PI / 2);
+      const carrierMat = new THREE.MeshStandardMaterial({ color: 0x8899aa, roughness: 0.5, flatShading: true });
+      const carrier = new THREE.Mesh(carrierGeo, carrierMat);
+      carrier.name = 'carrier';
+      sc2.add(carrier);
+
+      // Fighter craft swooping
+      const fighterGeo = new THREE.ConeGeometry(1.2, 4, 3);
+      fighterGeo.rotateX(Math.PI / 2);
+      const fighterMat = new THREE.MeshStandardMaterial({ color: 0x00ffff, flatShading: true });
+      const fighter = new THREE.Mesh(fighterGeo, fighterMat);
+      fighter.name = 'fighter';
+      sc2.add(fighter);
+      scenes3D.scene2 = sc2;
+
+      // --- SCENE 4: Morphing Polyhedron & Checkered Floor ---
+      const sc4 = new THREE.Group();
+      // Infinite perspective purple & grey checkered floor
+      const gridCanvas = document.createElement('canvas');
+      gridCanvas.width = 64; gridCanvas.height = 64;
+      const gctx = gridCanvas.getContext('2d');
+      gctx.fillStyle = '#3b0764'; gctx.fillRect(0,0,64,64);
+      gctx.fillStyle = '#64748b'; gctx.fillRect(0,0,32,32); gctx.fillRect(32,32,32,32);
+      const checkTex = new THREE.CanvasTexture(gridCanvas);
+      checkTex.wrapS = THREE.RepeatWrapping; checkTex.wrapT = THREE.RepeatWrapping;
+      checkTex.repeat.set(20, 20);
+      const checkPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(100, 100),
+        new THREE.MeshBasicMaterial({ map: checkTex })
+      );
+      checkPlane.rotation.x = -Math.PI / 2;
+      checkPlane.position.y = -3;
+      sc4.add(checkPlane);
+
+      // Inner Gouraud/flat shaded blue polyhedron (Icosahedron)
+      const polyInner = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2.2, 0),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, flatShading: true, roughness: 0.3 })
+      );
+      polyInner.name = 'polyInner';
+      sc4.add(polyInner);
+
+      // Outer translucent red wireframe/facet shell
+      const polyOuter = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(3.4, 0),
+        new THREE.MeshStandardMaterial({ color: 0xff0044, transparent: true, opacity: 0.5, wireframe: false })
+      );
+      polyOuter.name = 'polyOuter';
+      sc4.add(polyOuter);
+      scenes3D.scene4 = sc4;
+
+      // --- SCENE 5: 3D Dot Tunnel / Particle Vortex ---
+      const sc5 = new THREE.Group();
+      const tunnelRings = 40;
+      const pointsPerRing = 32;
+      const tunnelPos = [];
+      for (let r = 0; r < tunnelRings; r++) {
+        for (let p = 0; p < pointsPerRing; p++) {
+          const theta = (p / pointsPerRing) * Math.PI * 2;
+          tunnelPos.push(Math.cos(theta) * 3, Math.sin(theta) * 3, -r * 2);
+        }
+      }
+      const tunnelGeo = new THREE.BufferGeometry();
+      tunnelGeo.setAttribute('position', new THREE.Float32BufferAttribute(tunnelPos, 3));
+      const tunnelPoints = new THREE.Points(
+        tunnelGeo,
+        new THREE.PointsMaterial({ color: 0x00ffff, size: 0.25 })
+      );
+      tunnelPoints.name = 'tunnel';
+      sc5.add(tunnelPoints);
+      scenes3D.scene5 = sc5;
+
+      // --- SCENE 9: Voxel Tree & Landscape Canopy ---
+      const sc9 = new THREE.Group();
+      // Textured polygon oak tree in foreground
+      const trunkGeo = new THREE.CylinderGeometry(0.5, 0.9, 10, 6);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, flatShading: true });
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.set(4.5, -1, -5);
+      sc9.add(trunk);
+
+      const foliageGeo = new THREE.DodecahedronGeometry(3.5, 1);
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, flatShading: true });
+      const foliage = new THREE.Mesh(foliageGeo, foliageMat);
+      foliage.position.set(4.5, 3.5, -5);
+      sc9.add(foliage);
+
+      // Low misty purple/blue undulating terrain plane
+      const landGeo = new THREE.PlaneGeometry(80, 80, 32, 32);
+      const landMat = new THREE.MeshStandardMaterial({ color: 0x2e1065, wireframe: true });
+      const land = new THREE.Mesh(landGeo, landMat);
+      land.rotation.x = -Math.PI / 2;
+      land.position.y = -4;
+      land.name = 'terrainPlane';
+      sc9.add(land);
+      scenes3D.scene9 = sc9;
+
+      // --- SCENE 12: Plasma-Mapped 3D Rotating Cube ---
+      const sc12 = new THREE.Group();
+      // Create animated canvas textures for each face
+      const pCubeCanvases = [1, 2, 3].map(() => {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        return c;
+      });
+      const pCubeTextures = pCubeCanvases.map(c => new THREE.CanvasTexture(c));
+      const pCubeMaterials = [
+        new THREE.MeshBasicMaterial({ map: pCubeTextures[0] }), // Electric blue
+        new THREE.MeshBasicMaterial({ map: pCubeTextures[1] }), // Fiery heat
+        new THREE.MeshBasicMaterial({ map: pCubeTextures[2] }), // Organic green
+        new THREE.MeshBasicMaterial({ map: pCubeTextures[0] }),
+        new THREE.MeshBasicMaterial({ map: pCubeTextures[1] }),
+        new THREE.MeshBasicMaterial({ map: pCubeTextures[2] })
+      ];
+      const plasmaCube = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.8, 3.8), pCubeMaterials);
+      plasmaCube.name = 'plasmaCube';
+      sc12.add(plasmaCube);
+      sc12.userData = { canvases: pCubeCanvases, textures: pCubeTextures };
+      scenes3D.scene12 = sc12;
+
+      // --- SCENE 13: 3D Spiral Point Cloud & Lissajous Helix ---
+      const sc13 = new THREE.Group();
+      const helixCount = 1200;
+      const helixPos = new Float32Array(helixCount * 3);
+      const helixGeo = new THREE.BufferGeometry();
+      helixGeo.setAttribute('position', new THREE.BufferAttribute(helixPos, 3));
+      const helixPoints = new THREE.Points(
+        helixGeo,
+        new THREE.PointsMaterial({ color: 0x00ffff, size: 0.22 })
+      );
+      helixPoints.name = 'helixPoints';
+      sc13.add(helixPoints);
+
+      // Mirrored floor below dark horizon
+      const mirrorPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(50, 50),
+        new THREE.MeshBasicMaterial({ color: 0x09090b, wireframe: true })
+      );
+      mirrorPlane.rotation.x = -Math.PI / 2;
+      mirrorPlane.position.y = -4;
+      sc13.add(mirrorPlane);
+      scenes3D.scene13 = sc13;
+
+      // --- SCENE 14: Broadsword in 3D (Piercing Ripple Center) ---
+      const sc14 = new THREE.Group();
+      const bladeGeo = new THREE.BoxGeometry(0.25, 4.5, 0.08);
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.1 });
+      const swordBlade = new THREE.Mesh(bladeGeo, bladeMat);
+      
+      const hiltGeo = new THREE.BoxGeometry(1.4, 0.2, 0.3);
+      const hiltMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.3 });
+      const swordHilt = new THREE.Mesh(hiltGeo, hiltMat);
+      swordHilt.position.y = 2.3;
+
+      const handleGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.2, 8);
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
+      const swordHandle = new THREE.Mesh(handleGeo, handleMat);
+      swordHandle.position.y = 2.9;
+
+      const sword = new THREE.Group();
+      sword.add(swordBlade);
+      sword.add(swordHilt);
+      sword.add(swordHandle);
+      sword.name = 'sword';
+      sc14.add(sword);
+      scenes3D.scene14 = sc14;
+
+      // --- SCENE 17: 3D City Canyon Flight & Glider ---
+      const sc17 = new THREE.Group();
+      // Procedural pastel buildings
+      const cityColors = [0x94a3b8, 0xc084fc, 0x67e8f9, 0x64748b];
+      for (let i = 0; i < 40; i++) {
+        const bHeight = 4 + Math.random() * 12;
+        const bMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2 + Math.random() * 2, bHeight, 2 + Math.random() * 2),
+          new THREE.MeshStandardMaterial({
+            color: cityColors[i % cityColors.length],
+            flatShading: true
+          })
+        );
+        const lane = (i % 2 === 0 ? -1 : 1) * (3.5 + Math.random() * 5);
+        bMesh.position.set(lane, bHeight / 2 - 4, -i * 6);
+        sc17.add(bMesh);
+      }
+
+      // Futuristic dual-wing glider aircraft
+      const glider = new THREE.Group();
+      const gBody = new THREE.Mesh(
+        new THREE.ConeGeometry(0.6, 2.5, 4),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, flatShading: true })
+      );
+      gBody.rotateX(Math.PI / 2);
+      const gWings = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.1, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true })
+      );
+      glider.add(gBody);
+      glider.add(gWings);
+      glider.name = 'glider';
+      sc17.add(glider);
+      scenes3D.scene17 = sc17;
+
+      // --- SCENE 18: 3D Chrome Hex Nuts ("FUTURE CREW") ---
+      const sc18 = new THREE.Group();
+      function makeHexNut(label) {
+        const nutGeo = new THREE.CylinderGeometry(2.4, 2.4, 1.2, 6);
+        const nutMat = new THREE.MeshStandardMaterial({
+          color: 0xcccccc,
+          metalness: 0.95,
+          roughness: 0.15,
+          flatShading: true
+        });
+        const nut = new THREE.Mesh(nutGeo, nutMat);
+        return nut;
+      }
+      const nutTop = makeHexNut("FUTURE");
+      nutTop.position.set(-1.4, 1.2, 0);
+      nutTop.rotation.set(0.6, 0.4, 0.2);
+      const nutBottom = makeHexNut("CREW");
+      nutBottom.position.set(1.4, -1.2, 0);
+      nutBottom.rotation.set(-0.4, -0.6, 0.3);
+      sc18.add(nutTop);
+      sc18.add(nutBottom);
+      scenes3D.scene18 = sc18;
+
+      // Common Lighting Setup for 3D Scenes
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+      const dirLight = new THREE.DirectionalLight(0x00ffff, 1.2);
+      dirLight.position.set(5, 10, 7);
+      const pointLight = new THREE.PointLight(0xff00ff, 1.5, 50);
+      pointLight.position.set(-5, -3, 5);
+
+      Object.values(scenes3D).forEach(grp => {
+        grp.add(ambientLight.clone());
+        grp.add(dirLight.clone());
+        grp.add(pointLight.clone());
+      });
+    }
+
+    init3DScenes();
+
+    /* =========================================================================
+       2D SCENE RENDER HELPERS (Intro cards, Text Overlays, PIP Credits, Outro)
+       ========================================================================= */
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = 640;
+    overlayCanvas.height = 480;
+    const octx = overlayCanvas.getContext('2d');
+    const overlayTex = new THREE.CanvasTexture(overlayCanvas);
+    const overlayQuad = new THREE.Mesh(
+      orthoQuadGeo,
+      new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true })
+    );
+    orthoScene.add(overlayQuad);
+
+    function drawIntroScene1(time) {
+      octx.clearRect(0, 0, 640, 480);
+      octx.textAlign = 'center';
+      octx.fillStyle = '#ffffff';
+
+      if (time >= 0 && time < 16) {
+        // Initial clean black pause
+      } else if (time >= 16 && time < 24) {
+        const a = Math.sin(((time - 16) / 8) * Math.PI);
+        octx.fillStyle = `rgba(255, 255, 255, ${a})`;
+        octx.font = '300 24px "Times New Roman", Georgia, serif';
+        octx.fillText("A Future Crew Production", 320, 240);
+      } else if (time >= 24 && time < 30) {
+        const a = Math.sin(((time - 24) / 6) * Math.PI);
+        octx.fillStyle = `rgba(255, 255, 255, ${a})`;
+        octx.font = '300 22px "Times New Roman", Georgia, serif';
+        octx.fillText("First Presented at Assembly '93", 320, 240);
+      } else if (time >= 30 && time < 38) {
+        // Dolby Surround Double-D Logo Screen
+        const a = Math.min(1.0, (time - 30) * 0.8);
+        octx.fillStyle = `rgba(255, 255, 255, ${a})`;
+        octx.font = 'italic 300 20px "Times New Roman", serif';
+        octx.fillText("in", 320, 180);
+
+        // Framed Double-D Logo
+        octx.strokeStyle = `rgba(255, 255, 255, ${a})`;
+        octx.lineWidth = 3;
+        octx.strokeRect(210, 205, 220, 90);
+
+        octx.font = '900 28px "Arial Black", sans-serif';
+        octx.fillText("D O L B Y", 320, 250);
+        octx.font = '700 15px "Arial Black", sans-serif';
+        octx.fillText("SURROUND", 320, 280);
+      }
+      overlayTex.needsUpdate = true;
+    }
+
+    function drawSpaceCreditsOverlay(time) {
+      octx.clearRect(0, 0, 640, 480);
+      octx.textAlign = 'center';
+      octx.font = 'italic 300 22px "Times New Roman", Georgia, serif';
+
+      const credits = [
+        { start: 48, end: 56, text: "Graphics: Marvel, Pixel" },
+        { start: 56, end: 64, text: "Music: Purple Motion, Skaven" },
+        { start: 64, end: 73, text: "Code: Psi, Trug, Wildfire" },
+        { start: 73, end: 83, text: "Additional Design: Abyss, Gore" }
+      ];
+
+      for (let c of credits) {
+        if (time >= c.start && time < c.end) {
+          const a = Math.sin(((time - c.start) / (c.end - c.start)) * Math.PI);
+          octx.fillStyle = `rgba(255, 255, 255, ${a})`;
+          octx.fillText(c.text, 320, 240);
+        }
+      }
+      overlayTex.needsUpdate = true;
+    }
+
+    function drawPIPCredits(time) {
+      octx.clearRect(0, 0, 640, 480);
+      octx.fillStyle = '#050510';
+      octx.fillRect(0, 0, 640, 480);
+
+      // Moving picture-in-picture sub window box
+      const winX = 60 + Math.sin(time * 0.8) * 40;
+      const winY = 120 + Math.cos(time * 0.6) * 30;
+      octx.fillStyle = '#000000';
+      octx.fillRect(winX, winY, 240, 160);
+      octx.strokeStyle = '#00ffff';
+      octx.lineWidth = 2;
+      octx.strokeRect(winX, winY, 240, 160);
+
+      // Animated mini demo visual inside PIP window
+      octx.fillStyle = '#3b0764';
+      octx.fillRect(winX + 4, winY + 4, 232, 152);
+      octx.fillStyle = '#38bdf8';
+      for (let i = 0; i < 5; i++) {
+        const bh = 20 + Math.sin(time * 4 + i) * 15;
+        octx.fillRect(winX + 20 + i * 40, winY + 140 - bh, 25, bh);
+      }
+
+      // Synced Part Typography Credits
+      octx.fillStyle = '#ffffff';
+      octx.textAlign = 'left';
+      octx.font = '900 20px "Courier New", monospace';
+      octx.fillText("PART CREDITS:", 340, 160);
+
+      octx.font = '600 16px "Courier New", monospace';
+      octx.fillStyle = '#fbbf24';
+      const partIdx = (Math.floor(time / 15)) % 4;
+      const info = [
+        ["CODE:", "PSI / WILDFIRE", "GRAPHICS:", "MARVEL / PIXEL"],
+        ["MUSIC:", "PURPLE MOTION", "SYNTH:", "S3M TRACKER 4CH"],
+        ["3D ENGINE:", "TRUG", "VOXEL RAY:", "WILDFIRE"],
+        ["THANKS TO:", "FUTURE CREW", "STATUS:", "ASSEMBLY 93 1ST"]
+      ][partIdx];
+
+      octx.fillText(info[0], 340, 200);
+      octx.fillStyle = '#ffffff';
+      octx.fillText(info[1], 340, 225);
+      octx.fillStyle = '#fbbf24';
+      octx.fillText(info[2], 340, 265);
+      octx.fillStyle = '#ffffff';
+      octx.fillText(info[3], 340, 290);
+
+      overlayTex.needsUpdate = true;
+    }
+
+    function drawOutroScroll(time) {
+      octx.clearRect(0, 0, 640, 480);
+      octx.fillStyle = '#000000';
+      octx.fillRect(0, 0, 640, 480);
+
+      // Smooth vertical scrolling credit roll
+      const scrollY = 480 - (time - 660) * 35;
+
+      octx.textAlign = 'center';
+      octx.fillStyle = '#ffffff';
+      octx.font = 'italic 700 26px "Times New Roman", serif';
+      octx.fillText("Second Reality", 320, scrollY);
+
+      octx.font = '400 16px "Times New Roman", serif';
+      octx.fillStyle = '#cbd5e1';
+      octx.fillText("Copyright (C) 1993 by the Future Crew", 320, scrollY + 40);
+
+      octx.fillText("This demo won the Assembly '93 annual", 320, scrollY + 90);
+      octx.fillText("international demo competition held in Finland.", 320, scrollY + 115);
+
+      octx.fillStyle = '#fbbf24';
+      octx.font = '700 18px "Times New Roman", serif';
+      octx.fillText("Special Thanks & Sponsors:", 320, scrollY + 180);
+
+      octx.fillStyle = '#ffffff';
+      octx.font = '400 15px "Times New Roman", serif';
+      const sponsors = [
+        "Advanced Gravis, Canada",
+        "Epic MegaGames, USA",
+        "Waite Group Press, USA",
+        "Terton, Finland",
+        "HiCompu, Finland",
+        "Toptronics, Finland"
+      ];
+      sponsors.forEach((s, idx) => {
+        octx.fillText(s, 320, scrollY + 220 + idx * 30);
+      });
+
+      overlayTex.needsUpdate = true;
+    }
+
+    /* =========================================================================
+       MAIN RENDER LOOP: CHOREOGRAPHING THE 20 SCENES
+       ========================================================================= */
+    let lastTimestamp = performance.now();
+
+    function renderDemoFrame() {
+      const now = performance.now();
+      const delta = (now - lastTimestamp) / 1000;
+      lastTimestamp = now;
+
+      if (state.isPlaying) {
+        state.currentTime += delta * state.playbackRate;
+        if (state.currentTime >= TOTAL_DURATION) {
+          state.currentTime = 0;
+        }
+        updateUI();
+      }
+
+      const t = state.currentTime;
+      renderer.clear();
+
+      // Determine active scene
+      const currentScene = SCENES.find(s => t >= s.start && t < s.end) || SCENES[0];
+      state.activeSceneId = currentScene.id;
+
+      // Update shader uniforms
+      [moireMat, diagonalPlasmaMat, sinePlasmaMat, rotozoomMat, waterPoolMat, voxelMountainMat].forEach(mat => {
+        mat.uniforms.u_time.value = t;
+      });
+
+      // --- SCENE CHOREOGRAPHY DISPATCHER ---
+      switch (currentScene.id) {
+        case 1: // Scene 1: Intro Cards & Dolby Screen
+          drawIntroScene1(t);
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 2: // Scene 2: 3D Spacecraft Flyover & Starfield
+          {
+            const sc = scenes3D.scene2;
+            const carrier = sc.getObjectByName('carrier');
+            const fighter = sc.getObjectByName('fighter');
+
+            // Carrier slides down into view from top edge at 01:34 (94s)
+            const carrierT = Math.max(0, t - 45);
+            carrier.position.set(0, 14 - carrierT * 0.35, -20);
+            carrier.rotation.x = Math.PI / 2 + 0.2;
+            carrier.rotation.y = Math.sin(t * 0.2) * 0.1;
+
+            // Fighter swooping in banking turn
+            fighter.position.set(Math.sin(t * 1.2) * 8, Math.cos(t * 1.5) * 4, -10 + Math.sin(t * 0.8) * 6);
+            fighter.rotation.z = Math.sin(t * 1.5) * 0.8;
+            fighter.rotation.y = Math.cos(t * 1.2) * 0.6;
+
+            renderer.render(sc, camera);
+            drawSpaceCreditsOverlay(t);
+            renderer.render(orthoScene, orthoCam);
+          }
+          break;
+
+        case 3: // Scene 3: Title Splash – "Second Reality"
+          {
+            overlayQuad.material.map = titleSplashTexture;
+            overlayTex.needsUpdate = true;
+            renderer.render(orthoScene, orthoCam);
+          }
+          break;
+
+        case 4: // Scene 4: Morphing Polyhedron on Checkerboard
+          {
+            const sc = scenes3D.scene4;
+            const inner = sc.getObjectByName('polyInner');
+            const outer = sc.getObjectByName('polyOuter');
+
+            inner.rotation.x = t * 1.8;
+            inner.rotation.y = t * 2.2;
+            inner.position.y = Math.sin(t * 4.0) * 0.8;
+
+            outer.rotation.x = -t * 1.2;
+            outer.rotation.z = t * 1.5;
+            outer.position.y = inner.position.y;
+            // Translucent outer shell forms around 02:16 (136s)
+            outer.visible = (t >= 125);
+
+            renderer.render(sc, camera);
+          }
+          break;
+
+        case 5: // Scene 5: 3D Dot Tunnel / Particle Vortex
+          {
+            const sc = scenes3D.scene5;
+            const tunnel = sc.getObjectByName('tunnel');
+            const pos = tunnel.geometry.attributes.position.array;
+            const rings = 40, pts = 32;
+            for (let r = 0; r < rings; r++) {
+              const curveX = Math.sin(t * 2.0 + r * 0.18) * 1.8;
+              const curveY = Math.cos(t * 1.6 + r * 0.18) * 1.4;
+              for (let p = 0; p < pts; p++) {
+                const idx = (r * pts + p) * 3;
+                const theta = (p / pts) * Math.PI * 2 + t;
+                pos[idx] = Math.cos(theta) * 2.8 + curveX;
+                pos[idx + 1] = Math.sin(theta) * 2.8 + curveY;
+              }
+            }
+            tunnel.geometry.attributes.position.needsUpdate = true;
+            renderer.render(sc, camera);
+          }
+          break;
+
+        case 6: // Scene 6: Circular Interference & Moiré Ripples
+          overlayQuad.material = moireMat;
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 7: // Scene 7: High-Speed Diagonal Plasma ("Get Down")
+          overlayQuad.material = diagonalPlasmaMat;
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 8: // Scene 8: Pixel Art Showcase – Ogre Warrior
+          {
+            // Letterbox horizontal line collapse before vanishing
+            let collapse = 1.0;
+            if (t >= 232) collapse = Math.max(0.01, 1.0 - (t - 232) / 2.0);
+            overlayQuad.scale.set(1.0, collapse, 1.0);
+            overlayQuad.material = new THREE.MeshBasicMaterial({ map: ogreTexture });
+            renderer.render(orthoScene, orthoCam);
+            overlayQuad.scale.set(1.0, 1.0, 1.0);
+          }
+          break;
+
+        case 9: // Scene 9: Voxel Tree & Atmospheric Landscape Flyover
+          {
+            const sc = scenes3D.scene9;
+            const terrain = sc.getObjectByName('terrainPlane');
+            const pos = terrain.geometry.attributes.position.array;
+            for (let i = 0; i < pos.length; i += 3) {
+              pos[i + 2] = Math.sin(pos[i] * 0.2 + t * 2.0) * Math.cos(pos[i + 1] * 0.2 + t * 2.0) * 1.5;
+            }
+            terrain.geometry.attributes.position.needsUpdate = true;
+            renderer.render(sc, camera);
+          }
+          break;
+
+        case 10: // Scene 10: Pentagram Demon, Refraction Lens & Rotozoomer
+          overlayQuad.material = rotozoomMat;
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 11: // Scene 11: Smooth Color Sine Plasma
+          overlayQuad.material = sinePlasmaMat;
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 12: // Scene 12: Plasma-Mapped 3D Rotating Cube
+          {
+            const sc = scenes3D.scene12;
+            const cube = sc.getObjectByName('plasmaCube');
+            cube.rotation.x = t * 1.2;
+            cube.rotation.y = t * 1.6;
+            cube.rotation.z = t * 0.8;
+
+            // Render procedural plasma on faces in real time
+            const canvases = sc.userData.canvases;
+            const textures = sc.userData.textures;
+            canvases.forEach((cvs, idx) => {
+              const ctx = cvs.getContext('2d');
+              const imgData = ctx.createImageData(128, 128);
+              const data = imgData.data;
+              for (let y = 0; y < 128; y += 4) {
+                for (let x = 0; x < 128; x += 4) {
+                  const v = Math.sin(x * 0.08 + t * 3 + idx) + Math.cos(y * 0.08 + t * 2);
+                  const colR = idx === 1 ? 255 * (0.5 + 0.5 * Math.sin(v)) : 50;
+                  const colG = idx === 2 ? 255 * (0.5 + 0.5 * Math.cos(v)) : 80;
+                  const colB = idx === 0 ? 255 * (0.5 + 0.5 * Math.sin(v + 2)) : 180;
+                  for (let dy = 0; dy < 4; dy++) {
+                    for (let dx = 0; dx < 4; dx++) {
+                      const px = ((y + dy) * 128 + (x + dx)) * 4;
+                      data[px] = colR; data[px + 1] = colG; data[px + 2] = colB; data[px + 3] = 255;
+                    }
+                  }
+                }
+              }
+              ctx.putImageData(imgData, 0, 0);
+              textures[idx].needsUpdate = true;
+            });
+
+            renderer.render(sc, camera);
+          }
+          break;
+
+        case 13: // Scene 13: 3D Spiral Point Cloud & Lissajous Helix
+          {
+            const sc = scenes3D.scene13;
+            const helix = sc.getObjectByName('helixPoints');
+            const pos = helix.geometry.attributes.position.array;
+            const count = 1200;
+            const isFountain = (t >= 395); // Morph to umbrella/fountain at 06:33
+
+            for (let i = 0; i < count; i++) {
+              const u = i / count;
+              if (!isFountain) {
+                // Double Helix Lissajous
+                const angle = u * Math.PI * 14 + t * 3.0;
+                const radius = 2.2 + Math.sin(u * 10 + t) * 0.6;
+                pos[i * 3] = Math.cos(angle) * radius;
+                pos[i * 3 + 1] = (u - 0.5) * 8.0;
+                pos[i * 3 + 2] = Math.sin(angle) * radius;
+              } else {
+                // Umbrella / fountain scatter
+                const angle = u * Math.PI * 8 + t * 2.0;
+                const spread = Math.sin(u * Math.PI) * 4.0;
+                pos[i * 3] = Math.cos(angle) * spread;
+                pos[i * 3 + 1] = 3.0 - Math.pow(spread, 1.4);
+                pos[i * 3 + 2] = Math.sin(angle) * spread;
+              }
+            }
+            helix.geometry.attributes.position.needsUpdate = true;
+            renderer.render(sc, camera);
+          }
+          break;
+
+        case 14: // Scene 14: Raytraced Pool & Falling Sword
+          {
+            overlayQuad.material = waterPoolMat;
+            renderer.render(orthoScene, orthoCam);
+
+            // 3D Spinning Broadsword falling into ripple pool
+            const sc = scenes3D.scene14;
+            const sword = sc.getObjectByName('sword');
+            const swordDropT = Math.min(1.0, Math.max(0.0, (t - 425) / 12.0));
+            sword.position.set(0, 10 - swordDropT * 10.5, 0);
+            sword.rotation.y = t * 6.0;
+            sword.rotation.z = Math.PI + Math.sin(t * 3.0) * 0.2;
+            renderer.render(sc, camera);
+          }
+          break;
+
+        case 15: // Scene 15: Voxel Space Mountain Flyover
+          overlayQuad.material = voxelMountainMat;
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 16: // Scene 16: Pixel Art Showcase – Valkyrie
+          overlayQuad.material = new THREE.MeshBasicMaterial({ map: valkyrieTexture });
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 17: // Scene 17: 3D Flat-Shaded City Canyon Flight
+          {
+            const sc = scenes3D.scene17;
+            const glider = sc.getObjectByName('glider');
+            // Dual-wing glider banking sharp turns
+            glider.position.set(Math.sin(t * 1.5) * 2.5, Math.cos(t * 1.2) * 1.5, -5);
+            glider.rotation.z = -Math.cos(t * 1.5) * 0.8;
+            glider.rotation.x = 0.2;
+
+            // Camera chasing down urban canyons
+            camera.position.set(glider.position.x * 0.4, glider.position.y + 1.5, 3);
+            camera.lookAt(glider.position.x, glider.position.y, -15);
+            renderer.render(sc, camera);
+            camera.position.set(0, 0, 10);
+            camera.lookAt(0, 0, 0);
+          }
+          break;
+
+        case 18: // Scene 18: 3D Chrome Hex Nuts Logo
+          {
+            const sc = scenes3D.scene18;
+            sc.rotation.y = t * 0.6;
+            renderer.render(sc, camera);
+          }
+          break;
+
+        case 19: // Scene 19: Picture-in-Picture Multi-Window Credits
+          drawPIPCredits(t);
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        case 20: // Scene 20: Outro Scroll & Sponsor Appreciation
+          drawOutroScroll(t);
+          renderer.render(orthoScene, orthoCam);
+          break;
+
+        default:
+          break;
+      }
+
+      requestAnimationFrame(renderDemoFrame);
+    }
+
+    /* =========================================================================
+       UI CONTROLS & EVENT BINDINGS
+       ========================================================================= */
+    const timeSlider = document.getElementById('time-slider');
+    const timeDisplay = document.getElementById('time-display');
+    const sceneBadge = document.getElementById('scene-badge');
+    const playBtn = document.getElementById('play-btn');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const speedBtn = document.getElementById('speed-btn');
+    const crtToggle = document.getElementById('crt-toggle');
+    const audioToggle = document.getElementById('audio-toggle');
+    const sceneSelector = document.getElementById('scene-selector');
+    const startModal = document.getElementById('start-modal');
+    const startBtn = document.getElementById('start-btn');
+    const crtFx = document.getElementById('crt-fx');
+
+    // Populate scene dropdown
+    SCENES.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.start;
+      opt.textContent = s.name;
+      sceneSelector.appendChild(opt);
+    });
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = Math.floor(seconds % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateUI() {
+      timeSlider.value = state.currentTime;
+      timeDisplay.textContent = `${formatTime(state.currentTime)} / ${formatTime(TOTAL_DURATION)}`;
+      const cur = SCENES.find(s => state.currentTime >= s.start && state.currentTime < s.end) || SCENES[0];
+      sceneBadge.textContent = cur.name;
+      sceneSelector.value = cur.start;
+    }
+
+    function togglePlay(force) {
+      state.isPlaying = (force !== undefined) ? force : !state.isPlaying;
+      playBtn.textContent = state.isPlaying ? '❚❚ PAUSE' : '▶ PLAY';
+      if (state.isPlaying && state.audioEnabled) {
+        synth.start();
+      } else {
+        synth.stop();
+      }
+    }
+
+    startBtn.addEventListener('click', () => {
+      startModal.style.display = 'none';
+      togglePlay(true);
+    });
+
+    playBtn.addEventListener('click', () => togglePlay());
+
+    timeSlider.addEventListener('input', (e) => {
+      state.currentTime = parseFloat(e.target.value);
+      updateUI();
+    });
+
+    sceneSelector.addEventListener('change', (e) => {
+      state.currentTime = parseFloat(e.target.value);
+      updateUI();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      const curIdx = SCENES.findIndex(s => state.currentTime >= s.start && state.currentTime < s.end);
+      const prevIdx = Math.max(0, curIdx - 1);
+      state.currentTime = SCENES[prevIdx].start;
+      updateUI();
+    });
+
+    nextBtn.addEventListener('click', () => {
+      const curIdx = SCENES.findIndex(s => state.currentTime >= s.start && state.currentTime < s.end);
+      const nextIdx = Math.min(SCENES.length - 1, curIdx + 1);
+      state.currentTime = SCENES[nextIdx].start;
+      updateUI();
+    });
+
+    const speeds = [1.0, 1.5, 2.0, 0.5];
+    let speedIdx = 0;
+    speedBtn.addEventListener('click', () => {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      state.playbackRate = speeds[speedIdx];
+      speedBtn.textContent = `${state.playbackRate.toFixed(1)}x`;
+    });
+
+    crtToggle.addEventListener('click', () => {
+      state.crtEnabled = !state.crtEnabled;
+      crtFx.style.opacity = state.crtEnabled ? '0.75' : '0.0';
+      crtToggle.textContent = `CRT: ${state.crtEnabled ? 'ON' : 'OFF'}`;
+      crtToggle.classList.toggle('active', state.crtEnabled);
+    });
+
+    audioToggle.addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      synth.setVolume(state.audioEnabled ? 0.45 : 0.0);
+      audioToggle.textContent = `AUDIO: ${state.audioEnabled ? 'ON' : 'OFF'}`;
+      audioToggle.classList.toggle('active', state.audioEnabled);
+    });
+
+    window.addEventListener('resize', () => {
+      const container = document.getElementById('viewport-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    });
+
+    // Start render loop
+    requestAnimationFrame(renderDemoFrame);
+  </script>
+</body>
+</html>
+
