@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topdata — Login Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #01060f; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #fallback {
+    display: none; position: fixed; inset: 0; color: #7fd4ff;
+    font: 14px/1.5 system-ui, sans-serif; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 75% 50%, #06264a 0%, #01060f 70%);
+  }
+
+  /* ---- mini parameter UI ---- */
+  #ui {
+    position: fixed; right: 14px; bottom: 14px; width: 252px; z-index: 10;
+    background: rgba(4, 14, 28, .72); border: 1px solid rgba(90, 190, 255, .18);
+    border-radius: 10px; padding: 10px 12px 12px; color: #9fd4f5;
+    font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    backdrop-filter: blur(8px); box-shadow: 0 6px 28px rgba(0,0,0,.55);
+    user-select: none; transition: opacity .25s;
+  }
+  #ui.off { opacity: 0; pointer-events: none; }
+  #uiHead {
+    display: flex; justify-content: space-between; align-items: center;
+    letter-spacing: .12em; text-transform: uppercase; font-size: 10px;
+    color: #5fb8e8; margin-bottom: 8px;
+  }
+  #uiHead b { cursor: pointer; color: #3f7fa8; font-weight: 400; }
+  #uiHead b:hover { color: #8fd8ff; }
+  #presets { display: flex; gap: 6px; margin-bottom: 9px; }
+  #presets button {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 7px; color: #8fb8d4; font: inherit; padding: 5px 0; cursor: pointer;
+  }
+  #presets button:hover { color: #dff2ff; border-color: rgba(255,255,255,.3); }
+  #presets button.on { background: rgba(255,255,255,.10); color: #fff; border-color: rgba(255,255,255,.45); }
+  #presets .dot { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 7px currentColor; }
+  .row { display: grid; grid-template-columns: 58px 1fr 34px; gap: 6px; align-items: center; margin: 5px 0; }
+  .row label { color: #6fa8cc; }
+  .row output { text-align: right; color: #cfeaff; }
+  .row input[type=range] {
+    -webkit-appearance: none; appearance: none; height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, #16496e, #2d90cf); outline: none; cursor: pointer;
+  }
+  .row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%;
+    background: #9fdcff; border: 1px solid #0a2338; box-shadow: 0 0 6px rgba(120,210,255,.8);
+  }
+  .row input[type=range]::-moz-range-thumb {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: #9fdcff; border: 1px solid #0a2338; box-shadow: 0 0 6px rgba(120,210,255,.8);
+  }
+  #uiFoot { display: flex; justify-content: space-between; margin-top: 8px; }
+  #uiFoot button {
+    background: none; border: 1px solid rgba(90,190,255,.25); border-radius: 6px;
+    color: #7fc4ec; font: inherit; padding: 3px 9px; cursor: pointer;
+  }
+  #uiFoot button:hover { background: rgba(45,144,207,.15); color: #cfeaff; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="fallback">WebGL is not available — showing static fallback.</div>
+
+<div id="ui">
+  <div id="uiHead"><span>scene params</span><b id="uiToggle" title="toggle (H)">hide</b></div>
+  <div id="presets">
+    <button data-env="prod" title="prod — steel blue (#233140)"><span class="dot" style="background:#4a90c9;color:#4a90c9"></span>prod</button>
+    <button data-env="staging" title="staging — amber (#FFBF00)"><span class="dot" style="background:#ffbf00;color:#ffbf00"></span>staging</button>
+    <button data-env="dev" title="dev — teal (#008080)"><span class="dot" style="background:#00b3ad;color:#00b3ad"></span>dev</button>
+  </div>
+  <div id="uiBody"></div>
+  <div id="uiFoot">
+    <button id="uiReset">reset</button>
+    <button id="uiPeek" title="temporarily hide">peek</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ */
+/*  Topdata logo (square frame + diagonal) used as the ray mask.       */
+/* ------------------------------------------------------------------ */
+const LOGO_SVG = `<?xml version="1.0" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"
+ "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
+<svg version="1.0" xmlns="http://www.w3.org/2000/svg"
+ width="621pt" height="626pt" viewBox="0 0 621.000000 626.000000"
+ preserveAspectRatio="xMidYMid meet">
+<g transform="translate(0.000000,626.000000) scale(0.100000,-0.100000)"
+fill="#000000" stroke="none">
+<path d="M570 3140 l0 -2530 2525 0 2525 0 0 2530 0 2530 -2525 0 -2525 0 0
+-2530z m2549 1859 c-195 -198 -396 -405 -447 -460 -52 -54 -99 -99 -105 -99
+-7 0 -219 207 -472 460 l-460 460 919 0 918 0 -353 -361z m2209 153 l-3 -208
+-1994 -2017 -1994 -2017 -238 0 -239 0 0 689 0 688 1521 1537 1521 1536 714 0
+714 0 -2 -208z m2 -1574 l0 -913 -867 -877 -866 -878 -910 0 -910 0 54 59 c82
+91 3483 3520 3492 3520 4 1 7 -410 7 -911z"/>
+</g>
+</svg>`;
+
+/* ------------------------------------------------------------------ */
+/*  Fragment shader                                                    */
+/*  - god rays: radial blur of a pre-blurred logo mask                 */
+/*  - stacked horizontal light sheets, diagonal beam, drifting fog      */
+/*  - logo: ink zone coloring by distance-to-edge (frames/diagonal/    */
+/*    corner triangle), bloom halo, hotspots                           */
+/*  - grade: hue / saturation / contrast driven by the parameter UI    */
+/* ------------------------------------------------------------------ */
+const FRAG = `
+precision highp float;
+
+uniform vec2  uRes;
+uniform float uTime;
+uniform mat3  uH;        // screen -> logo UV (perspective)
+uniform vec2  uCenter;   // logo center in aspect-corrected coords
+uniform vec2  uPar;      // tiny parallax offset (screen units)
+uniform float uHue;      // hue rotation of the whole image (rad)
+uniform float uSat;      // saturation multiplier
+uniform float uCon;      // contrast pivot slope
+uniform float uRayG;     // god-ray gain
+uniform float uGlow;     // logo glow / aura gain
+uniform float uVig;      // vignette depth
+uniform float uScale;    // plate shrink factor (narrow viewports) for hotspot offsets
+uniform sampler2D uLogo;      // crisp ink
+uniform sampler2D uLogoSoft;  // blurred ink (ray emitter)
+
+float hash(vec2 p){ p = fract(p*vec2(127.1,311.7)); p += dot(p,p+34.56); return fract(p.x*p.y); }
+
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i),              hash(i+vec2(1.0,0.0)), f.x),
+             mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y);
+}
+
+float fbm(vec2 p){
+  float s = 0.0, a = 0.5;
+  for(int i=0;i<4;i++){ s += a*vnoise(p); p = p*2.02 + vec2(13.7,7.1); a *= 0.5; }
+  return s;
+}
+
+/* rotate a point about an off-centre pivot (texture-space layer motion;
+   pivots sit far outside the logo so no spoke sweeps through the centre) */
+vec2 rotAbout(vec2 p, vec2 piv, float a){
+  float c = cos(a), s = sin(a);
+  vec2 q = p - piv;
+  return piv + vec2(c*q.x - s*q.y, s*q.x + c*q.y);
+}
+
+/* HSV hue shift (predictable env recoloring: blue -> teal/amber) */
+vec3 rgb2hsv(vec3 c){
+  float maxc = max(max(c.r, c.g), c.b);
+  float minc = min(min(c.r, c.g), c.b);
+  float d = maxc - minc;
+  float dd = d + 1e-5;
+  float h = (c.r - c.g) / dd + 4.0;                                  // blue is max
+  h = mix(h, (c.b - c.r) / dd + 2.0, step(maxc, c.g));              // green is max
+  h = mix(h, mod((c.g - c.b) / dd, 6.0), step(maxc, c.r));          // red is max
+  return vec3(fract(h / 6.0), d / (maxc + 1e-4), maxc);
+}
+vec3 hsv2rgb(vec3 c){
+  vec3 rgb = clamp(abs(mod(c.x*6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  return c.z * mix(vec3(1.0), rgb, c.y);
+}
+
+vec2 logoUV(vec2 p, out float ok){
+  vec3 h = uH * vec3(p, 1.0);
+  ok = step(0.0, h.z);
+  return h.xy / max(h.z, 1e-4);
+}
+
+float softInkAt(vec2 p, float sc){
+  float ok; vec2 q = logoUV(p, ok);
+  float inb = ok * step(-0.08,q.x)*step(q.x,1.08) * step(-0.08,q.y)*step(q.y,1.08);
+  return texture2D(uLogoSoft, clamp(q*sc, vec2(0.0), vec2(1.0))).a * inb;
+}
+
+/* One volumetric god-ray shaft: a widening cone from org along dir,
+   smoky fbm texture animated by uTime. alongFade keeps it finite. */
+float beam(vec2 p, vec2 org, vec2 dirv, float width, float len, float fall){
+  vec2 rel = p - org;
+  float along = dot(rel, dirv);
+  float lat = dot(rel, vec2(-dirv.y, dirv.x));
+  float w = width * (1.0 + along*0.30);
+  float across = exp(-(lat*lat) / (w*w));
+  float alongFade = smoothstep(len, len*0.25, along) * step(0.0, along);
+  float smoky = 0.60 + 0.75*fbm(vec2(along*1.1 - uTime*0.13, lat*2.0 + along*0.3 + uTime*0.02));
+  return across * alongFade * exp(-along*fall) * smoky;
+}
+
+void main(){
+  vec2 uv  = (2.0*gl_FragCoord.xy - uRes) / uRes.y;   // y in [-1,1]
+  float t  = uTime;
+  vec2 ue  = uv - uPar;            // parallax space: light + logo
+  vec2 ub  = uv - uPar*0.35;       // background drifts less (depth)
+
+  vec2 d = uCenter - ue;
+  float dist = length(d) + 1e-4;
+  vec2 dir = d / dist;
+
+  /* ---- god rays: radial blur of the soft logo mask ---- */
+  float maxD = min(dist, 1.45);
+  float rays = 0.0;
+  float wsum = 0.0;
+  for(int i=0;i<24;i++){
+    float k = float(i)/23.0;
+    float r = maxD * pow(1.0-k, 1.6);          // smooth, dense near the logo
+    float w = k*k;                              // fade out the far samples
+    rays += softInkAt(uCenter - dir*r, 1.0) * w;
+    wsum += w;
+  }
+  rays = rays / wsum * maxD * 0.42 / (1.0 + dist*1.15);
+
+  float ang = atan(dir.y, dir.x);
+  /* Layered motion (NO angular rotation — the ray geometry stays fixed,
+     only the textures move, each layer in its own direction/speed):
+       L2a broad streaks stream radially OUTWARD,
+       L2b fine streaks counter-stream radially INWARD (opposite flow),
+       L2c fine comb streams outward fast. */
+  vec2 pol = vec2(cos(ang), sin(ang));
+  float streakBroad = fbm(pol*1.7 + vec2(dist*0.35 - t*0.11, 3.0));
+  float streakFine  = fbm(pol*3.9 + vec2(-dist*0.85 + t*0.17, 7.0));
+  float streak = streakBroad*0.62 + streakFine*0.38;
+  float comb   = fbm(pol*7.0 + vec2(dist*2.1 - t*0.32, 4.0)); // fine radial streaks
+  vec2 away = -dir;
+  float axL = max(dot(away, normalize(vec2(-0.97, 0.10))), 0.0);
+  float axD = max(dot(away, normalize(vec2(-0.35,-0.94))), 0.0);
+  float axU = max(dot(away, normalize(vec2(-0.45, 0.89))), 0.0);
+  float axR = max(dot(away, normalize(vec2( 0.90,-0.44))), 0.0);
+  float axB = max(dot(away, normalize(vec2(-0.55,-0.84))), 0.0);
+  float dirw = 0.14 + 0.78*pow(axL,1.2) + 0.75*pow(axD,1.5) + 0.45*pow(axU,1.8)
+             + 0.35*pow(axR,3.0) + 0.60*pow(axB,1.8);
+  // high floor->beam contrast (deep gaps between shafts, like the reference)
+  rays *= (0.01 + 5.0*pow(streak, 3.1)) * (0.65 + 0.7*comb) * dirw;
+  /* light pours through the logo window leftward — almost nothing escapes
+     to the right of / above-right of the plate (dark corner in reference) */
+  float gate = 1.0 - smoothstep(0.02, 0.35, away.x);
+  rays *= mix(0.03, 1.0, gate);
+
+  /* ---- behind-logo darkness mask ----
+     In the reference almost no light sits right of / above-right / below-right
+     of the plate (near-black corners); light only pours leftward. */
+  vec2 relC = ue - uCenter;
+  float behindR  = smoothstep(0.36*uScale, 0.72*uScale, relC.x + relC.y*0.16);
+  float behindTR = smoothstep(0.34*uScale, 0.62*uScale, relC.y)
+                 * smoothstep(0.02*uScale, 0.40*uScale, relC.x);
+  float behindBR = smoothstep(-0.62*uScale, -0.34*uScale, relC.y)
+                 * smoothstep(0.02*uScale, 0.40*uScale, relC.x);
+  float behind = clamp(max(behindR, max(behindTR, behindBR)), 0.0, 1.0);
+
+  /* ---- background: near-black navy, saturated halo, slow fog ---- */
+  float haze = exp(-dist*0.62);
+  vec3 col = mix(vec3(0.0012,0.0090,0.0155), vec3(0.0020,0.016,0.030), haze);
+  col *= 1.0 - behind*0.55;
+  /* Layer 1: broad fog — slow texture rotation about a far up-left pivot
+     plus a linear drift down-right (counter to the plasma layer below) */
+  float fog = fbm(rotAbout(ub, vec2(-1.35, 0.85), t*0.030)*vec2(0.7, 1.0)
+                + vec2(t*0.020, -t*0.013) + vec2(0.0, -ub.x*0.25));
+  col += vec3(0.0003,0.0025,0.007) * smoothstep(0.52,0.98,fog) * haze * (1.0 - behind*0.90);
+  /* halo centred LEFT of the plate: light spills left from the window */
+  float g = exp(-length((ue-uCenter+vec2(0.30,0.0))*vec2(1.30,1.65)) * 5.0);
+  col += vec3(0.018,0.150,0.430) * g * 0.26 * (1.0 - behind*0.92);
+  /* horizontal spill to the logo's left (the bright inlet edge) */
+  float g2 = exp(-length((ue-uCenter+vec2(0.20,-0.02))*vec2(0.5,2.3)) * 3.0);
+  col += vec3(0.02,0.18,0.42) * g2 * 0.35 * (1.0 - behind*0.90);
+
+  /* ---- stacked horizontal light sheets ---- */
+  float sheets = 0.0;
+  for(int i=0;i<3;i++){
+    float f = float(i)/2.0;
+    float yo = mix(-0.17, 0.24, f) + 0.045*sin(t*0.09 + f*6.0);
+    float w  = mix(0.20, 0.08, f) * (0.85 + 0.3*fbm(vec2(f*5.3, t*0.05)));
+    float sy = exp(-pow((ue.y - uCenter.y - yo)/w, 2.0));
+    float fx = smoothstep(-1.2 - f*0.5, 0.25, ue.x - uCenter.x);
+    sheets += sy * mix(0.5, 1.0, fx) * mix(0.7, 1.0, f);
+  }
+  col += mix(vec3(0.004,0.035,0.130), vec3(0.02,0.20,0.45), haze) * sheets
+       * (0.060 + 0.020*sin(t*0.11)) * (1.0 - behind*0.85);
+
+  /* ---- real god-ray shafts pouring out of the logo (like the reference) ---- */
+  float shafts = 0.0;
+  shafts += beam(ue, uCenter+vec2(-0.40, 0.015)*uScale, normalize(vec2(-1.00, 0.03)), 0.085, 2.8, 0.60) * 0.20; // soft horizontal streak
+  shafts += beam(ue, uCenter+vec2( 0.22, 0.40)*uScale, normalize(vec2(-0.72, 0.69)), 0.13, 3.2, 0.42) * 0.65; // big wedge to top edge
+  shafts += beam(ue, uCenter+vec2( 0.11,-0.37)*uScale, normalize(vec2(-0.62,-0.78)), 0.17, 3.2, 0.45) * 0.85; // wedge to bottom-left
+  shafts += beam(ue, uCenter+vec2(-0.29, 0.30)*uScale, normalize(vec2(-0.85, 0.52)), 0.16, 2.8, 0.50) * 0.22; // upper-left fan
+  shafts += beam(ue, uCenter+vec2(-0.25,-0.30)*uScale, normalize(vec2(-0.80,-0.60)), 0.18, 2.8, 0.52) * 0.60; // lower-left fan
+  col += vec3(0.014,0.185,0.330) * shafts * 0.45 * uRayG * (1.0 - behind*0.75);
+
+  col += mix(vec3(0.012,0.175,0.260), vec3(0.13,0.52,0.78), haze*haze) * rays * 1.7 * uRayG;
+
+  /* ---- Layer 3: fine plasma shimmer — counter-rotates against the fog
+     (opposite sign, about a far down-right pivot, different speed) and
+     drifts up-left; domain-warped so it never reads as a rigid pattern ---- */
+  vec2 plRot = rotAbout(ue, vec2(1.35, -0.80), -t*0.021);
+  float pw     = fbm(plRot*1.9 + vec2(-t*0.060, t*0.045));
+  float plasma = fbm(plRot*2.8 + pw*0.9    + vec2(t*0.055, -t*0.040));
+  col += vec3(0.010,0.045,0.078) * pow(max(plasma,0.0), 1.8) * (0.30 + 0.85*haze) * 0.30
+       * (1.0 - behind*0.92);
+  rays *= 0.82 + 0.55*plasma;   // beams also breathe through the plasma
+
+  /* ---- logo ---- */
+  float ok; vec2 luv = logoUV(ue, ok);
+  /* the SVG ink square sits at ~0.09..0.91 of the texture; everything below
+     is relative to the true logo extent */
+  vec2 c = abs(luv - 0.5);
+  float sdOut = max(c.x, c.y) - 0.408;
+  float inside = ok * step(sdOut, 0.0);
+  float ink = texture2D(uLogo, clamp(luv, vec2(0.001), vec2(0.999))).a * inside;
+
+  /* distance-to-boundary glow: ink near any cut (gap rings, diagonal slots,
+     outer silhouette) turns cyan and decays inward into a mid-blue plate —
+     the exact zoning of the reference artwork */
+  float iR = texture2D(uLogo, clamp(luv+vec2(0.045,0.0), vec2(0.001), vec2(0.999))).a * inside;
+  float iL = texture2D(uLogo, clamp(luv-vec2(0.045,0.0), vec2(0.001), vec2(0.999))).a * inside;
+  float iU = texture2D(uLogo, clamp(luv+vec2(0.0,0.045), vec2(0.001), vec2(0.999))).a * inside;
+  float iD = texture2D(uLogo, clamp(luv-vec2(0.0,0.045), vec2(0.001), vec2(0.999))).a * inside;
+  float iUR= texture2D(uLogo, clamp(luv+vec2(0.032,0.032), vec2(0.001), vec2(0.999))).a * inside;
+  float iDL= texture2D(uLogo, clamp(luv-vec2(0.032,0.032), vec2(0.001), vec2(0.999))).a * inside;
+  float i2R= texture2D(uLogo, clamp(luv+vec2(0.10,0.0), vec2(0.001), vec2(0.999))).a * inside;
+  float i2U= texture2D(uLogo, clamp(luv+vec2(0.0,0.10), vec2(0.001), vec2(0.999))).a * inside;
+  float gap = (1.0-iR)+(1.0-iL)+(1.0-iU)+(1.0-iD)+(1.0-iUR)+(1.0-iDL)+(1.0-i2R)+(1.0-i2U);
+  float glowAmt = clamp(gap/8.0, 0.0, 1.0) * ink;
+  /* fatten the neon band slightly inward */
+  float i3R = texture2D(uLogo, clamp(luv+vec2(0.075,0.0), vec2(0.001), vec2(0.999))).a * inside;
+  float i3U = texture2D(uLogo, clamp(luv+vec2(0.0,0.075), vec2(0.001), vec2(0.999))).a * inside;
+  float i3L = texture2D(uLogo, clamp(luv-vec2(0.075,0.0), vec2(0.001), vec2(0.999))).a * inside;
+  float i3D = texture2D(uLogo, clamp(luv-vec2(0.0,0.075), vec2(0.001), vec2(0.999))).a * inside;
+  glowAmt = clamp(glowAmt + ((1.0-i3R)+(1.0-i3U)+(1.0-i3L)+(1.0-i3D))/16.0*0.15, 0.0, 1.0);
+
+  float cornerLit = smoothstep(0.15, 0.75, (luv.x-0.5)*0.4 + (luv.y-0.5)); // top-right plate brighter
+  float leftLit   = (1.0 - smoothstep(0.10, 0.80, luv.x)) * (1.0-cornerLit*0.6)
+                  * clamp(1.6 - abs(luv.y-0.5)*2.4, 0.25, 1.0);   // light bleeding in at mid-height
+
+  float pulse = 1.0 + 0.055*sin(t*0.65+1.3) + 0.03*sin(t*0.21);
+
+  /* the square carries a near-opaque dark backing plate: the gap ring stays
+     near-black and the halo behind the logo does NOT shine through —
+     like the reference artwork (plates are dark glass, not a window) */
+  float back = inside * (1.0 - ink);
+  col = mix(col, col*vec3(0.10,0.18,0.34) + vec3(0.0005,0.004,0.014), back*0.96);
+
+  float band = smoothstep(0.45, 0.78, glowAmt);
+  vec3 plateCol = vec3(0.002,0.040,0.145)
+                + vec3(0.006,0.035,0.055) * cornerLit
+                + vec3(0.012,0.09,0.12) * pow(leftLit, 2.0)
+                + vec3(0.02,0.14,0.16) * glowAmt;         // soft heat toward edges
+  vec3 lineCol  = vec3(0.02,0.62,1.15);
+  col += mix(plateCol, lineCol, band) * ink * 3.2 * pulse * uGlow;
+  col += vec3(0.05,0.55,0.80) * pow(glowAmt, 2.5) * ink * 2.4 * pulse * uGlow; // hot cores -> cyan
+
+  /* bloom: soft rectangular aura hugging the logo quad (perspective-correct),
+     strongly asymmetric — full on the left where light spills out, faint on
+     the right (behind the logo stays dark); no hard rim line */
+  float aura = exp(-max(sdOut, 0.0)*15.0) * smoothstep(-0.005, 0.03, sdOut) * ok;
+  aura *= 0.80 + 0.4*plasma;                 // break the rectangle into living light
+  aura *= mix(1.0, 0.22, smoothstep(0.05, 0.45, luv.x - 0.5)); // right side suppressed
+  col += vec3(0.04,0.40,0.68) * aura * 0.95 * pulse * uGlow;
+
+  /* ---- hotspots + soft anamorphic flares (broad, one-sided: flare extends
+     LEFT from the entry edge only, never behind/right of the logo) ---- */
+  vec2 h1 = uCenter + vec2(0.06, 0.355) * uScale;   // ON the top frame line
+  vec2 r1 = (ue-h1)*vec2(6.0,12.0);
+  col += vec3(0.45,0.90,1.0) * exp(-dot(r1,r1)*3.0) * 0.35 * pulse * uGlow;
+  float hs1 = exp(-pow((ue.y-h1.y)*22.0, 2.0) - abs(ue.x-h1.x)*3.5)
+            * (1.0 - smoothstep(0.0, 0.35, ue.x - h1.x));
+  col += vec3(0.15,0.55,0.90) * hs1 * 0.10 * uGlow;
+  /* lower-left corner: the brightest lit corner in the reference */
+  vec2 h3 = uCenter + vec2(-0.36, -0.36) * uScale;
+  vec2 r3 = (ue-h3)*vec2(6.0,9.0);
+  col += vec3(0.30,0.75,0.95) * exp(-dot(r3,r3)*3.0) * 0.5 * pulse * uGlow;
+  vec2 h2 = uCenter + vec2(-0.40, 0.0) * uScale;
+  vec2 r2 = (ue-h2)*3.6;
+  col += vec3(0.22,0.62,0.92) * exp(-dot(r2,r2)*2.4) * 0.40 * uGlow;
+  float hs2 = exp(-pow((ue.y-h2.y)*9.0, 2.0) - abs(ue.x-h2.x)*1.1)
+            * (1.0 - smoothstep(0.05, 0.40, ue.x - h2.x)) * (0.55 + 0.6*plasma);
+  col += vec3(0.12,0.45,0.80) * hs2 * 0.22 * uGlow;
+
+  /* ---- grade: cool blue push, vignette, tonemap, gamma, hue/sat/con, grain ---- */
+  col.rb *= vec2(0.75, 1.12);
+  col.g = mix(col.g, col.b, 0.10);
+  float vr = length(uv*vec2(0.40,0.58));
+  col *= 1.0 - uVig*smoothstep(0.55, 1.45, vr);
+  col = col / (1.0 + col*0.85);
+  col = pow(max(col, vec3(0.0)), vec3(1.0/2.2));
+  col = mix(col, col*vec3(0.65,0.85,1.15) + vec3(0.0,0.001,0.008), 0.55); // cool azure cast
+  /* env recolor: HSV hue shift (uHue in radians) + saturation scale */
+  vec3 hsv = rgb2hsv(clamp(col, 0.0, 1.0));
+  hsv.x = fract(hsv.x + uHue / 6.2831853);
+  hsv.y = clamp(hsv.y * uSat, 0.0, 1.0);
+  col = hsv2rgb(hsv);
+  /* contrast: pivot slope + soft S-curve (crushes near-blacks, keeps highlights) */
+  col = clamp((col - 0.26) * uCon + 0.26, 0.0, 1.0);
+  float sc = clamp((uCon - 0.7) * 0.55, 0.0, 1.0);
+  col = mix(col, col*col*(3.0 - 2.0*col), sc*0.30);
+  col += (hash(gl_FragCoord.xy + fract(t)) - 0.5) * 0.010;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+const VERT = `
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
+
+/* ------------------------------------------------------------------ */
+/*  Homography: map the perspective logo quad to the unit square.      */
+/* ------------------------------------------------------------------ */
+function solveHomography(src, dst){
+  const A = [], b = [];
+  for(let i=0;i<4;i++){
+    const [x,y] = src[i], [u,v] = dst[i];
+    A.push([x,y,1,0,0,0,-u*x,-u*y]); b.push(u);
+    A.push([0,0,0,x,y,1,-v*x,-v*y]); b.push(v);
+  }
+  for(let c=0;c<8;c++){
+    let r=c;
+    for(let i=c+1;i<8;i++) if(Math.abs(A[i][c])>Math.abs(A[r][c])) r=i;
+    if(Math.abs(A[r][c])<1e-12) throw new Error("singular homography");
+    [A[c],A[r]]=[A[r],A[c]]; [b[c],b[r]]=[b[r],b[c]];
+    for(let i=0;i<8;i++){
+      if(i===c) continue;
+      const f=A[i][c]/A[c][c];
+      for(let j=c;j<8;j++) A[i][j]-=f*A[c][j];
+      b[i]-=f*b[c];
+    }
+  }
+  const h = b.map((v,i)=>v/A[i][i]);
+  return new Float32Array([h[0],h[3],h[6], h[1],h[4],h[7], h[2],h[5],1.0]);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Parameters (mini UI)                                               */
+/* ------------------------------------------------------------------ */
+const PARAMS = [
+  { key:"hue",   label:"hue",     min:-180,  max:180,  step:1,    def:0,    fmt:v=>(+v).toFixed(0)+"°" },
+  { key:"sat",   label:"saturate",min:0.4,   max:1.8,  step:0.01, def:1.12 },
+  { key:"con",   label:"contrast",min:0.7,   max:1.6,  step:0.01, def:1.22 },
+  { key:"rayG",  label:"rays",    min:0.0,   max:2.5,  step:0.01, def:1.15 },
+  { key:"glow",  label:"glow",    min:0.0,   max:2.0,  step:0.01, def:1.0 },
+  { key:"vig",   label:"vignette",min:0.0,   max:1.3,  step:0.01, def:0.62 },
+  { key:"speed", label:"motion",  min:0.0,   max:4.0,  step:0.01, def:2.0 },
+];
+/* Env presets from t2-app design tokens (navbar colors per environment):
+   prod = steel blue, dev = teal, staging = amber. Hue shifts the base
+   blue artwork (~210°) onto each env hue. ?env=prod|staging|dev works too. */
+const PRESETS = {
+  prod:    { hue: 0    },
+  dev:     { hue: -34, sat: 0.95 },
+  staging: { hue: -168, sat: 1.05 },
+};
+const qp = new URLSearchParams(location.search);
+const params = {};
+try{ Object.assign(params, JSON.parse(localStorage.getItem("t2.params.v2") || "{}")); }catch(e){}
+for(const p of PARAMS){
+  if(qp.get(p.key) !== null) params[p.key] = parseFloat(qp.get(p.key));
+  else if(typeof params[p.key] !== "number" || !isFinite(params[p.key])) params[p.key] = p.def;
+  params[p.key] = Math.min(p.max, Math.max(p.min, params[p.key]));
+}
+if(PRESETS[qp.get("env")] && qp.get("hue") === null){
+  params.hue = PRESETS[qp.get("env")].hue;
+  if(PRESETS[qp.get("env")].sat !== undefined && qp.get("sat") === null)
+    params.sat = PRESETS[qp.get("env")].sat;
+}
+function saveParams(){ localStorage.setItem("t2.params.v2", JSON.stringify(params)); }
+const paramUI = {};
+function fmtParam(p){ return p.fmt ? p.fmt(params[p.key]) : (+params[p.key]).toFixed(2); }
+function syncUI(){
+  for(const p of PARAMS){
+    const u = paramUI[p.key]; if(!u) continue;
+    u.inp.value = params[p.key]; u.out.textContent = fmtParam(p);
+  }
+  for(const btn of document.querySelectorAll("#presets button")){
+    const env = btn.dataset.env;
+    btn.classList.toggle("on", Math.abs(params.hue - PRESETS[env].hue) < 1.5);
+  }
+}
+function buildUI(){
+  const body = document.getElementById("uiBody");
+  for(const p of PARAMS){
+    const row = document.createElement("div"); row.className = "row";
+    const lab = document.createElement("label"); lab.textContent = p.label;
+    const inp = document.createElement("input");
+    inp.type = "range"; inp.min = p.min; inp.max = p.max; inp.step = p.step;
+    const out = document.createElement("output");
+    paramUI[p.key] = { inp, out };
+    inp.addEventListener("input", ()=>{
+      params[p.key] = parseFloat(inp.value); saveParams(); syncUI();
+    });
+    row.append(lab, inp, out); body.append(row);
+  }
+  for(const btn of document.querySelectorAll("#presets button")){
+    btn.onclick = ()=>{
+      const pr = PRESETS[btn.dataset.env]; if(!pr) return;
+      params.hue = pr.hue;
+      if(pr.sat !== undefined) params.sat = pr.sat;
+      saveParams(); syncUI();
+    };
+  }
+  syncUI();
+  document.getElementById("uiReset").onclick = ()=>{
+    for(const p of PARAMS) params[p.key] = p.def;
+    localStorage.removeItem("t2.params.v2");
+    syncUI();
+  };
+  const ui = document.getElementById("ui"), tog = document.getElementById("uiToggle");
+  const setOff = v => { ui.classList.toggle("off", v); tog.textContent = v ? "show" : "hide"; };
+  tog.onclick = ()=> setOff(!ui.classList.contains("off"));
+  const peek = document.getElementById("uiPeek");
+  const hide = ()=> setOff(true), show = ()=> setOff(false);
+  peek.addEventListener("pointerdown", hide);
+  addEventListener("keyup", e=>{ if(e.key.toLowerCase() === "h") setOff(!ui.classList.contains("off")); });
+  peek.addEventListener("pointerup", show);
+}
+if(qp.get("ui") === "0") document.getElementById("ui").style.display = "none";
+else buildUI();
+
+/* ------------------------------------------------------------------ */
+/*  Boot                                                               */
+/* ------------------------------------------------------------------ */
+const canvas = document.getElementById("gl");
+
+/* True 3D placement: a square billboard in front of a perspective camera,
+   rolled/yawed/pitched; the pointer nudges the angles and the homography is
+   rebuilt each frame -> real perspective deformation (not a 2D shift). */
+let animT = 0;                                   // for the idle sway
+let logoScale = 1;                               // plate shrink factor, read by applyPose
+function projectQuad(aspect, mx, my){
+  const f = 1.25, zc = 2.2;                      // focal length / plane distance
+  const cxU = aspect*0.640, cyU = 0.035;         // screen center (y-up units), measured from the reference
+  const swayY = 0.011*Math.sin(animT*0.12), swayP = 0.008*Math.sin(animT*0.09+2.1);
+  const yaw   =  0.26 + mx*0.042 + swayY;        // base: right edge closer -> taller
+  const pitch = -0.04 + my*0.034 + swayP;
+  const roll  =  0.09 - mx*0.008;                // top edge rises toward the right
+  const sx = 0.71, sy = 0.71;                    // world half-size (square plate) — bbox-measured vs reference
+  const sc = Math.min(1, aspect/1.35);           // shrink on narrow viewports so the plate never clips
+  logoScale = sc;
+  const S = sx*sc, Y = sy*sc;
+  const cy_ = Math.cos(yaw),   sy_ = Math.sin(yaw);
+  const cp_ = Math.cos(pitch), sp_ = Math.sin(pitch);
+  const cr_ = Math.cos(roll),  sr_ = Math.sin(roll);
+  const cx3 = cxU*zc/f, cy3 = cyU*zc/f;
+  const out = [];
+  for(const [lx, ly] of [[-1,-1],[1,-1],[1,1],[-1,1]]){   // BL BR TR TL
+    let x = lx*S, y = ly*Y, z = 0;                       // Rz (roll)
+    let x1 = x*cr_ - y*sr_, y1 = x*sr_ + y*cr_;
+    x = x1; y = y1*cp_ - z*sp_; z = y1*sp_ + z*cp_;       // Rx (pitch)
+    x1 = x*cy_ + z*sy_; z = -x*sy_ + z*cy_; y = y1;       // Ry (yaw)
+    x = x1 + cx3; y = y + cy3; z = z + zc;
+    out.push([f*x/z, f*y/z]);
+  }
+  return out;
+}
+
+function rasterizeLogo(){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const crisp = document.createElement("canvas");
+      crisp.width = 1536; crisp.height = Math.round(1536*626/621);
+      const cctx = crisp.getContext("2d");
+      cctx.drawImage(img, 0, 0, crisp.width, crisp.height);
+      const soft = document.createElement("canvas");
+      soft.width = crisp.width; soft.height = crisp.height;
+      const sctx = soft.getContext("2d");
+      sctx.filter = "blur(28px)";
+      sctx.drawImage(crisp, 0, 0);
+      resolve({ crisp, soft });
+    };
+    img.onerror = ()=>resolve(null);
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGO_SVG);
+  });
+}
+
+(async function main(){
+  const gl = canvas.getContext("webgl", { antialias:false, alpha:false }) ||
+             canvas.getContext("experimental-webgl");
+  if(!gl){
+    document.getElementById("fallback").style.display = "flex";
+    return;
+  }
+
+  function shader(type, src){
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+      throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const aPos = gl.getAttribLocation(prog, "aPos");
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  const U = {};
+  for(const n of ["uRes","uTime","uH","uCenter","uPar","uHue","uSat","uCon","uRayG","uGlow","uVig","uScale"])
+    U[n] = gl.getUniformLocation(prog, n);
+
+  function makeTex(cv){
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  const logos = await rasterizeLogo();
+  if(!logos){ document.getElementById("fallback").style.display = "flex"; return; }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, makeTex(logos.crisp));
+  gl.uniform1i(gl.getUniformLocation(prog, "uLogo"), 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, makeTex(logos.soft));
+  gl.uniform1i(gl.getUniformLocation(prog, "uLogoSoft"), 1);
+
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let aspect = 1, curMx = 0, curMy = 0;
+  function applyPose(mx, my){
+    curMx = mx; curMy = my;
+    const quad = projectQuad(aspect, mx, my);
+    gl.uniformMatrix3fv(U.uH, false,
+      solveHomography(quad, [[0,0],[1,0],[1,1],[0,1]]));
+    const cx = (quad[0][0]+quad[1][0])/2, cy = (quad[0][1]+quad[2][1])/2;
+    gl.uniform2f(U.uCenter, cx, cy);
+    gl.uniform1f(U.uScale, logoScale);
+  }
+
+  function resize(){
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width  = Math.round(innerWidth  * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    aspect = canvas.width / canvas.height;
+    gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    applyPose(curMx, curMy);
+  }
+  addEventListener("resize", resize);
+  resize();
+
+  /* ---- very subtle interaction: the pointer gently turns the logo in 3D ---- */
+  let mx = Math.max(-1, Math.min(1, parseFloat(qp.get("mx") || 0)));
+  let my = Math.max(-1, Math.min(1, parseFloat(qp.get("my") || 0)));
+  let px = mx, py = my;
+  const setPointer = (x, y)=>{
+    mx = (x / innerWidth) * 2 - 1;
+    my = 1 - (y / innerHeight) * 2;
+  };
+  addEventListener("pointermove", e=>setPointer(e.clientX, e.clientY), { passive:true });
+
+  const t0 = performance.now();
+  const freeze = qp.get("t") !== null ? parseFloat(qp.get("t")) : null;
+  let lastNow = t0;
+  function frame(now){
+    const dt = Math.min((now - lastNow)/1000, 0.1); lastNow = now;
+    if(freeze === null && !reduceMotion) animT += dt*params.speed;
+    const t = freeze !== null ? freeze : animT;
+    gl.uniform1f(U.uTime, t);
+    gl.uniform1f(U.uHue, params.hue * Math.PI / 180);
+    gl.uniform1f(U.uSat, params.sat);
+    gl.uniform1f(U.uCon, params.con);
+    gl.uniform1f(U.uRayG, params.rayG);
+    gl.uniform1f(U.uGlow, params.glow);
+    gl.uniform1f(U.uVig, params.vig);
+    // heavy damping -> yaw/pitch change stays within a few degrees
+    px += (mx - px) * 0.05;
+    py += (my - py) * 0.05;
+    applyPose(px, py);
+    gl.uniform2f(U.uPar, px*0.014, py*0.010);   // tiny background drift for depth
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})().catch(err=>{
+  console.error(err);
+  document.getElementById("fallback").style.display = "flex";
+});
+</script>
+</body>
+</html>
