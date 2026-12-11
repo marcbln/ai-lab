@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <radialGradient id="bgGlow" cx="70%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#083358" />
+      <stop offset="45%" stop-color="#021528" />
+      <stop offset="100%" stop-color="#000812" />
+    </radialGradient>
+
+    <!-- Neon Cyan Gradient -->
+    <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="50%" stop-color="#00b4d8" />
+      <stop offset="100%" stop-color="#0077b6" />
+    </linearGradient>
+
+    <!-- Bloom / Light Glow Filter -->
+    <filter id="bloom" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10" result="blur1" />
+      <feGaussianBlur stdDeviation="25" result="blur2" />
+      <feMerge>
+        <feMergeNode in="blur2" />
+        <feMergeNode in="blur1" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark Atmospheric Background -->
+  <rect width="1000" height="1000" fill="url(#bgGlow)" />
+
+  <!-- Logo with Double Border & Glow -->
+  <path fill="url(#cyanGlow)" filter="url(#bloom)" fill-rule="evenodd" d="
+    M 0 0 H 1000 V 1000 H 0 Z
+    M 50 50 V 950 H 950 V 50 Z
+    M 100 100 H 900 V 900 H 100 Z
+    M 150 150 V 850 H 850 V 150 Z
+    M 150 150 L 605 150 L 150 605 Z
+    M 285 150 L 535 150 L 410 275 Z
+    M 275 850 L 850 275 V 345 L 345 850 Z
+    M 605 850 H 850 V 605 Z
+  "/>
+</svg>

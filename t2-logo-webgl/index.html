@@ -87,21 +87,16 @@
 /* ------------------------------------------------------------------ */
 /*  Topdata logo (square frame + diagonal) used as the ray mask.       */
 /* ------------------------------------------------------------------ */
-const LOGO_SVG = `<?xml version="1.0" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"
- "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
-<svg version="1.0" xmlns="http://www.w3.org/2000/svg"
- width="621pt" height="626pt" viewBox="0 0 621.000000 626.000000"
- preserveAspectRatio="xMidYMid meet">
-<g transform="translate(0.000000,626.000000) scale(0.100000,-0.100000)"
-fill="#000000" stroke="none">
-<path d="M570 3140 l0 -2530 2525 0 2525 0 0 2530 0 2530 -2525 0 -2525 0 0
--2530z m2549 1859 c-195 -198 -396 -405 -447 -460 -52 -54 -99 -99 -105 -99
--7 0 -219 207 -472 460 l-460 460 919 0 918 0 -353 -361z m2209 153 l-3 -208
--1994 -2017 -1994 -2017 -238 0 -239 0 0 689 0 688 1521 1537 1521 1536 714 0
-714 0 -2 -208z m2 -1574 l0 -913 -867 -877 -866 -878 -910 0 -910 0 54 59 c82
-91 3483 3520 3492 3520 4 1 7 -410 7 -911z"/>
-</g>
+const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  <path fill="#000000" fill-rule="evenodd" d="
+    M 0,0 H 1000 V 1000 H 0 Z
+    M 50,50 V 950 H 950 V 50 Z
+    M 100,100 H 900 V 900 H 100 Z
+    M 150,150 V 850 H 850 V 150 Z
+    M 150,150 L 285,150 L 410,275 L 535,150 L 605,150 L 150,605 Z
+    M 275,850 L 850,275 V 345 L 345,850 Z
+    M 605,850 H 850 V 605 Z
+  "/>
 </svg>`;
 
 /* ------------------------------------------------------------------ */
@@ -211,11 +206,11 @@ void main(){
      plasma alike. Ranges are tight enough to reach full suppression before
      the screen edge in both landscape and portrait. */
   vec2 relC = ue - uCenter;
-  float behindR  = smoothstep(0.34*uScale, 0.58*uScale, relC.x + relC.y*0.16);
-  float behindTR = smoothstep(0.30*uScale, 0.52*uScale, relC.y)
-                 * smoothstep(0.00*uScale, 0.34*uScale, relC.x);
-  float behindBR = smoothstep(-0.52*uScale, -0.30*uScale, relC.y)
-                 * smoothstep(0.00*uScale, 0.34*uScale, relC.x);
+  float behindR  = smoothstep(0.275*uScale, 0.470*uScale, relC.x + relC.y*0.16);
+  float behindTR = smoothstep(0.271*uScale, 0.470*uScale, relC.y)
+                 * smoothstep(0.000*uScale, 0.275*uScale, relC.x);
+  float behindBR = smoothstep(-0.470*uScale, -0.271*uScale, relC.y)
+                 * smoothstep(0.000*uScale, 0.275*uScale, relC.x);
   float behind = clamp(max(behindR, max(behindTR, behindBR)), 0.0, 1.0);
 
   /* ---- god rays: radial blur of the soft logo mask ---- */
@@ -268,17 +263,17 @@ void main(){
                 + vec2(t*0.020, -t*0.013) + vec2(0.0, -ub.x*0.25));
   col += vec3(0.0003,0.0025,0.007) * smoothstep(0.52,0.98,fog) * haze * (1.0 - behind*0.90);
   /* halo centred LEFT of the plate: light spills left from the window */
-  float g = exp(-length((ue-uCenter+vec2(0.30,0.0))*vec2(1.30,1.65)) * 5.0);
+  float g = exp(-length((ue-uCenter+vec2(0.243,0.0))*vec2(1.30,1.65)) * 5.0);
   col += vec3(0.018,0.150,0.430) * g * 0.26 * (1.0 - behind*0.92);
   /* horizontal spill to the logo's left (the bright inlet edge) */
-  float g2 = exp(-length((ue-uCenter+vec2(0.20,-0.02))*vec2(0.5,2.3)) * 3.0);
+  float g2 = exp(-length((ue-uCenter+vec2(0.162,-0.016))*vec2(0.5,2.3)) * 3.0);
   col += vec3(0.02,0.18,0.42) * g2 * 0.35 * (1.0 - behind*0.90);
 
   /* ---- stacked horizontal light sheets ---- */
   float sheets = 0.0;
   for(int i=0;i<3;i++){
     float f = float(i)/2.0;
-    float yo = mix(-0.17, 0.24, f) + 0.045*sin(t*0.09 + f*6.0);
+    float yo = mix(-0.154, 0.217, f) + 0.045*sin(t*0.09 + f*6.0);
     float w  = mix(0.20, 0.08, f) * (0.85 + 0.3*fbm(vec2(f*5.3, t*0.05)));
     float sy = exp(-pow((ue.y - uCenter.y - yo)/w, 2.0));
     float fx = smoothstep(-1.2 - f*0.5, 0.25, ue.x - uCenter.x);
@@ -289,11 +284,11 @@ void main(){
 
   /* ---- real god-ray shafts pouring out of the logo (like the reference) ---- */
   float shafts = 0.0;
-  shafts += beam(ue, uCenter+vec2(-0.40, 0.015)*uScale, normalize(vec2(-1.00, 0.03)), 0.085, 2.8, 0.60) * 0.20; // soft horizontal streak
-  shafts += beam(ue, uCenter+vec2( 0.22, 0.40)*uScale, normalize(vec2(-0.72, 0.69)), 0.13, 3.2, 0.42) * 0.65; // big wedge to top edge
-  shafts += beam(ue, uCenter+vec2( 0.11,-0.37)*uScale, normalize(vec2(-0.62,-0.78)), 0.17, 3.2, 0.45) * 0.85; // wedge to bottom-left
-  shafts += beam(ue, uCenter+vec2(-0.29, 0.30)*uScale, normalize(vec2(-0.85, 0.52)), 0.16, 2.8, 0.50) * 0.22; // upper-left fan
-  shafts += beam(ue, uCenter+vec2(-0.25,-0.30)*uScale, normalize(vec2(-0.80,-0.60)), 0.18, 2.8, 0.52) * 0.60; // lower-left fan
+  shafts += beam(ue, uCenter+vec2(-0.324, 0.013)*uScale, normalize(vec2(-1.00, 0.03)), 0.085, 2.8, 0.60) * 0.20; // soft horizontal streak
+  shafts += beam(ue, uCenter+vec2( 0.178, 0.362)*uScale, normalize(vec2(-0.72, 0.69)), 0.13, 3.2, 0.42) * 0.65; // big wedge to top edge
+  shafts += beam(ue, uCenter+vec2( 0.089,-0.335)*uScale, normalize(vec2(-0.62,-0.78)), 0.17, 3.2, 0.45) * 0.85; // wedge to bottom-left
+  shafts += beam(ue, uCenter+vec2(-0.235, 0.271)*uScale, normalize(vec2(-0.85, 0.52)), 0.16, 2.8, 0.50) * 0.22; // upper-left fan
+  shafts += beam(ue, uCenter+vec2(-0.203,-0.271)*uScale, normalize(vec2(-0.80,-0.60)), 0.18, 2.8, 0.52) * 0.60; // lower-left fan
   col += vec3(0.014,0.185,0.330) * shafts * 0.45 * uRayG * (1.0 - behind*0.88);
 
   col += mix(vec3(0.012,0.175,0.260), vec3(0.13,0.52,0.78), haze*haze) * rays * 1.7 * uRayG;
@@ -310,10 +305,12 @@ void main(){
 
   /* ---- logo ---- */
   float ok; vec2 luv = logoUV(ue, ok);
-  /* the SVG ink square sits at ~0.09..0.91 of the texture; everything below
-     is relative to the true logo extent */
+  /* with-border SVG: the ink square fills the WHOLE texture (0..1, outer
+     frame line at the very edge) — sdOut is signed distance to the ink
+     square edge in UV units (negative inside, 0 at the outer frame edge,
+     -0.05..-0.10 across the real gap ring between the frame lines) */
   vec2 c = abs(luv - 0.5);
-  float sdOut = max(c.x, c.y) - 0.408;
+  float sdOut = max(c.x, c.y) - 0.5;
   float inside = ok * step(sdOut, 0.0);
   float ink = texture2D(uLogo, clamp(luv, vec2(0.001), vec2(0.999))).a * inside;
 
@@ -344,25 +341,29 @@ void main(){
      share it, gaussians only — no clamps, so no flat plateaus and no
      per-plate colour jumps): inlet glow at left-mid, soft bottom edge
      light, faint bottom-right corner glow. Darkest at top-right. */
-  float inlet   = exp(-luv.x*2.4) * exp(-pow((luv.y-0.48)*2.2, 2.0));
-  float cornerBR = exp(-length((luv-vec2(0.98, 0.02))*1.9));
-  float lite = 0.58 + 0.60*inlet + 0.42*cornerBR + 0.25*exp(-luv.y*2.4);
+  float inlet   = exp(-0.226-luv.x*1.94) * exp(-pow((luv.y-0.473)*1.77, 2.0));
+  float cornerBR = exp(-length((luv-vec2(1.08, -0.08))*1.9));
+  float lite = 0.36 + 1.00*inlet + 0.62*cornerBR + 0.48*exp(-luv.y*1.93)
+             + 0.35*exp(-luv.x*1.7)*exp(-luv.y*1.6);   // bottom-left product term
 
   float pulse = 1.0 + 0.055*sin(t*0.65+1.3) + 0.03*sin(t*0.21);
 
   /* The square carries a FULLY OPAQUE backing plate computed entirely in
      the shader from logo UV (no translucent overlays, no see-through
      polygons; nothing behind the logo can ghost through it):
-     continuous mid-blue glass lit by the same field as the ink, plus a
-     DARK GROOVE ring in the sdOut band between the two frame lines —
-     that groove is the border separation in the reference (outer line,
-     dark ring, inner line). Soft bleed from neighbouring ink washes
-     slightly into the plate so the binary edge never looks cut out,
-     but the groove excludes the bleed and stays dark. */
-  float groove = smoothstep(-0.135, -0.095, sdOut)
-               * (1.0 - smoothstep(-0.055, -0.025, sdOut));
-  vec3 plateCol = vec3(0.006, 0.052, 0.135) * lite
-                + vec3(0.0005, 0.006, 0.014) * exp(-luv.y*3.0);
+     continuous mid-blue glass lit by the same field as the ink. The
+     with-border SVG already contains the real gap ring between the frame
+     lines (sdOut -0.10..-0.05). In the reference that ring GLOWS medium
+     blue (bloom bleeding in from both lines, e.g. (6,131,215)) — so the
+     groove factor only mildly darkens the plate there (x0.35 amplitude);
+     the separation reads from the geometry itself, not from a black
+     trench. Soft bleed from neighbouring ink washes into the plate so
+     binary edges never look cut out. */
+  float grooveBand = smoothstep(-0.105, -0.092, sdOut)
+                   * (1.0 - smoothstep(-0.058, -0.048, sdOut));
+  float groove = grooveBand * 0.35;
+  vec3 plateCol = vec3(0.009, 0.110, 0.275) * lite
+                + vec3(0.0005, 0.006, 0.014) * exp(-luv.y*2.4);
   plateCol += vec3(0.002, 0.020, 0.038) * sC * (1.0-groove) * lite;
   plateCol *= 1.0 - groove*0.80;
   float back = inside * (1.0 - ink);
@@ -374,13 +375,16 @@ void main(){
   /* Ink: ONE continuous ramp along edgeF — deep saturated blue in thick
      stroke centres to bright cyan at edges/thin lines — single capped
      gain so cores stay cyan-blue instead of clipping to white. */
-  vec3 inkCol = mix(vec3(0.008, 0.140, 0.380), vec3(0.035, 0.600, 0.880),
+  vec3 inkCol = mix(vec3(0.004, 0.140, 0.380), vec3(0.012, 0.600, 0.840),
                     pow(edgeF, 1.35));
-  inkCol += vec3(0.010, 0.120, 0.140) * pow(edgeF, 5.0);   // hottest cores only
-  /* the groove ring cuts through filled corner masses too (where the SVG
-     has no gap), restoring the concentric double border of the reference */
+  inkCol += vec3(0.004, 0.110, 0.110) * pow(edgeF, 5.0);   // hottest cores only
+  /* groove band sits inside the SVG's real gap ring: darkening AA edge
+     pixels of the frame lines there keeps the border separation crisp */
   inkCol = mix(inkCol, vec3(0.001, 0.006, 0.018), groove*0.97);
   col += inkCol * ink * lite * 1.45 * pulse * uGlow;
+  /* luminous gap: bloom bleeding from the frame lines into the ring
+     between them — the reference gap glows medium blue, not black */
+  col += vec3(0.008, 0.220, 0.450) * sC * grooveBand * pulse * uGlow * inside * 1.55;
 
   /* ---- plasma overlay just over the logo (shader-only, logo-UV space) ----
      A fine domain-warped energy shimmer confined to the plate: it streams
@@ -392,7 +396,7 @@ void main(){
   float plasmaLogo = fbm(lp + lpw*0.8);
   float edgeFade = 1.0 - smoothstep(-0.06, 0.0, sdOut);
   float logoPlasmaMask = inside * edgeFade
-                       * (1.0 - 0.45*smoothstep(0.20, 0.95, luv.x))
+                       * (1.0 - 0.45*smoothstep(0.13, 1.00, luv.x))
                        * (0.85 + 0.30*ink) * (1.0 - groove*0.90);
   col += vec3(0.010, 0.058, 0.095) * pow(max(plasmaLogo, 0.0), 2.0)
        * logoPlasmaMask * 1.15 * (0.35 + 0.65*uGlow);
@@ -410,17 +414,17 @@ void main(){
   /* hotspots hug the ink (masked by soft-ink proximity) so they flare on
      the lines instead of washing whole plates in flat light patches */
   float hsMask = (0.30 + 0.70*clamp(sC*1.5, 0.0, 1.0)) * (1.0 - groove*0.85);
-  vec2 h1 = uCenter + vec2(0.06, 0.355) * uScale;   // ON the top frame line
+  vec2 h1 = uCenter + vec2(0.049, 0.322) * uScale;   // ON the top frame line
   vec2 r1 = (ue-h1)*vec2(5.0,10.0);
   col += vec3(0.45,0.90,1.0) * exp(-dot(r1,r1)*3.0) * 0.16 * pulse * uGlow * hsMask * (1.0 - behind*0.85);
   float hs1 = exp(-pow((ue.y-h1.y)*22.0, 2.0) - abs(ue.x-h1.x)*3.5)
             * (1.0 - smoothstep(0.0, 0.35, ue.x - h1.x));
   col += vec3(0.15,0.55,0.90) * hs1 * 0.07 * uGlow;
   /* lower-left corner: the brightest lit corner in the reference */
-  vec2 h3 = uCenter + vec2(-0.36, -0.36) * uScale;
+  vec2 h3 = uCenter + vec2(-0.292, -0.326) * uScale;
   vec2 r3 = (ue-h3)*vec2(6.0,9.0);
   col += vec3(0.30,0.75,0.95) * exp(-dot(r3,r3)*3.0) * 0.38 * pulse * uGlow * hsMask;
-  vec2 h2 = uCenter + vec2(-0.40, 0.0) * uScale;
+  vec2 h2 = uCenter + vec2(-0.324, 0.0) * uScale;
   vec2 r2 = (ue-h2)*3.6;
   col += vec3(0.22,0.62,0.92) * exp(-dot(r2,r2)*2.4) * 0.30 * uGlow * hsMask;
   float hs2 = exp(-pow((ue.y-h2.y)*9.0, 2.0) - abs(ue.x-h2.x)*1.1)
@@ -599,7 +603,12 @@ function projectQuad(aspect, mx, my){
   const yaw   =  0.26 + mx*0.042 + swayY;        // base: right edge closer -> taller
   const pitch = -0.04 + my*0.034 + swayP;
   const roll  =  0.09 - mx*0.008;                // top edge rises toward the right
-  const sx = 0.71, sy = 0.71;                    // world half-size (square plate) — bbox-measured vs reference
+  const sx = 0.575, sy = 0.639;                  // world half-size — bbox-measured vs reference (ink ue w 0.81, h 0.747).
+  // NOTE: was 0.71 square with the old SVG, whose ink occupied only ~81% of
+  // the texture (transparent margin). The with-border SVG ink fills the whole
+  // texture, so 0.71*0.81=0.575 preserves the ink width; sy is then x1.117
+  // taller because the reference ink is 0.747 ue tall vs 0.669 in the render
+  // (the artwork's own placement is slightly taller than wide).
   const sc = Math.min(1, aspect/1.35);           // shrink on narrow viewports so the plate never clips
   logoScale = sc;
   const S = sx*sc, Y = sy*sc;
@@ -624,7 +633,7 @@ function rasterizeLogo(){
     const img = new Image();
     img.onload = ()=>{
       const crisp = document.createElement("canvas");
-      crisp.width = 1536; crisp.height = Math.round(1536*626/621);
+      crisp.width = 1536; crisp.height = 1536;   // with-border SVG viewBox is square 1000x1000
       const cctx = crisp.getContext("2d");
       cctx.drawImage(img, 0, 0, crisp.width, crisp.height);
       const soft = document.createElement("canvas");

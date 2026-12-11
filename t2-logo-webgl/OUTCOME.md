@@ -2,7 +2,7 @@
 
 **Status:** archived target / accepted look (2026-12-11)
 **Deliverable:** `index.html` — single self-contained page, raw WebGL1 + GLSL, no libraries, no build step.
-**Reference:** `t2-login-background.jpg` (Topdata login artwork) · Logo source: `topdata-logo-square.svg` (embedded verbatim in the page, rasterized at runtime).
+**Reference:** `t2-login-background.jpg` (Topdata login artwork) · Logo source: `topdata-logo-square-with-border.svg` from `/topdata/topdata-assets/src/logo/` (archived copy in `in/`, embedded verbatim in the page, rasterized at runtime). Do NOT use `topdata-logo-square.svg` — see Rule 2.
 
 Run: open `index.html` directly, or `python3 -m http.server 8080` in this folder.
 
@@ -14,8 +14,8 @@ A dark, deep-navy scene in which the glowing Topdata logo sits right-of-centre l
 lit window in 3D perspective. Light pours **out of the logo toward the left** —
 a soft horizontal inlet streak, broad volumetric god-ray wedges to the top-left
 and bottom-left, and layered fog/plasma that drifts like solar wind. The logo's
-own plates are solid dark navy glass with thin neon-cyan frame/diagonal lines
-and a dark gap ring between the double frames. **Nothing shines backward:**
+own plates are solid mid-blue gradient glass with thin neon-cyan frame/diagonal
+lines and a luminous gap ring between the double frames. **Nothing shines backward:**
 right of the plate and in both right-hand corners the scene stays near-black.
 The whole artwork recolors per environment (prod blue / staging amber / dev
 teal) via a hue shift, and a small parameter panel exposes hue, saturation,
@@ -30,14 +30,21 @@ contrast, rays, glow, vignette and motion.
    mask* applied to rays, shafts, fog, halo and plasma, and an asymmetric aura
    (right side ≈ 12%). There is **no rightward ray axis**.
 
-2. **The logo interior is opaque shader-computed glass — with a groove ring.**
+2. **The logo interior is opaque shader-computed glass — with a real double border.**
    Plates and cut triangles are computed per-pixel in GLSL from logo UV: one
    continuous mid-blue glass gradient lit by a single gaussian light field
    (inlet glow left-mid, soft bottom edge, faint bottom-right corner; darkest
-   top-right). The dark groove between the double frame lines is an `sdOut`
-   band applied to plate *and* ink — necessary because the SVG's corner masses
-   (left/bottom-right triangles) are filled ink with no gap of their own, so
-   without the groove-through-ink the concentric border disappears at corners.
+   top-right). The double border is REAL GEOMETRY in
+   `topdata-logo-square-with-border.svg` (outer line 0–0.05, gap 0.05–0.10,
+   inner line 0.10–0.15 of the texture, ink full-bleed to the texture edge —
+   `sdOut = max(|luv−0.5|) − 0.5`). In the reference the gap ring GLOWS medium
+   blue (bloom bleeding in from both lines, ≈ (6,131,215)) — do not blacken
+   it: the shader groove band only mildly darkens the plate in the gap
+   (×0.35 amplitude) and a soft-texture bleed term (`sC × grooveBand`) adds
+   the luminous ring. (The old `topdata-logo-square.svg` has a ~9%
+   transparent margin and filled-solid corner masses, so its border merges
+   at corners — that was the "missing border" bug; faking a groove through
+   its ink was a workaround, now superseded by the real geometry.)
    No translucent overlays, no see-through polygons — beams behind the logo
    must never ghost through the plates or stripe across the neon lines.
    (Earlier versions leaked ~14% of behind-light through a semi-transparent
@@ -48,7 +55,10 @@ contrast, rays, glow, vignette and motion.
    *one* ink ramp (deep blue → saturated cyan) along a stroke-width-aware edge
    proximity (minimum soft-alpha over ±0.045/±0.09 UV taps, so thin strokes are
    uniformly hot and only thick junctions stay deep), *one* shared light field
-   for ink and plate, single capped gain (lines must not clip to white), and
+   for ink and plate, single capped gain (lines must not clip to white; keep
+   the ramp's red channel near zero — bright end R≈0.012 — so lines stay
+   saturated cyan like the reference (≤7, ~195, ~242); red >20 reads as
+   white clipping), and
    hotspots masked to ink proximity. Forbidden: threshold bands, clamped
    (plateau) gradients, stacked gains — together they produced flat
    white/dark-navy/light-blue colour zones, one per plate.
@@ -72,10 +82,13 @@ contrast, rays, glow, vignette and motion.
 
 7. **Measured geometry.**
    Logo size/position were measured against the reference in pixel space
-   (bright-pixel bounding box): plate half-size 0.71 world units, centre at
-   64% of viewport width. On narrow/portrait viewports the plate shrinks
-   (`uScale`) and *all* offsets (hotspots, beam origins, behind-mask ranges)
-   must scale with it.
+   (bright-pixel bounding box): plate half-size 0.575 (x) × 0.639 (y) world
+   units, centre at 64% of viewport width. (0.575 = the old 0.71 × 0.81,
+   compensating for the old texture's margin; the y-stretch ×1.117 matches
+   the reference ink height, 0.747 ue vs 0.669 ue in-render — width already
+   matched.) On narrow/portrait viewports the plate shrinks (`uScale`) and
+   *all* offsets (hotspots, beam origins, behind-mask ranges) must scale
+   with it.
 
 ## Motion layers
 
@@ -122,13 +135,14 @@ pose, `?t=` frozen time, `?rand=1` randomize on load, per-param overrides
 
 - [ ] Side-by-side vs. reference: logo size/position, dark navy floor, soft
       leftward shafts, dark top-right/bottom-right corners, double frame with
-      dark gap ring, dark interior plates.
+      luminous gap ring, gradient mid-blue interior plates.
 - [ ] Behind-logo regions (right of plate, both right corners) sample near-black.
 - [ ] No backward rays, no vertical centre line, no laser streaks, no detached
       flare dot, no ghost polygons/banding inside the logo (check at 200% crop).
 - [ ] Logo reads as ONE continuously lit object: saturated cyan lines (no white
-      clipping, red channel stays low), mid-blue gradient plates, dark groove
-      ring visible all around including corners; no flat per-plate colour zones.
+      clipping, red channel stays low), mid-blue gradient plates, luminous
+      gap ring visible all around including corners (the gap glows medium
+      blue in the reference — not a black trench); no flat per-plate zones.
 - [ ] Random button randomizes all sliders (and `?rand=1` does the same on load).
 - [ ] Animation: stills at t=2/8/20 — shaft *positions* identical, textures
       visibly streaming in different directions; no rigid rotation.
@@ -143,6 +157,12 @@ pose, `?t=` frozen time, `?rand=1` randomize on load, per-param overrides
   zoning, HSV grade, S-curve contrast, vignette, grain.
 - Logo placement is a true 3D square billboard projected per frame;
   `solveHomography()` maps the quad to logo UV (perspective-correct aura/plates).
+- Logo mask source is `/topdata/topdata-assets/src/logo/topdata-logo-square-with-border.svg`
+  (archived in `in/`), embedded verbatim; rasterized square 1536×1536. Its ink
+  fills the whole texture, so `sdOut` uses edge 0.5 (not the old 0.408).
+  Plate-relative shader offsets (hotspots, beam origins, behind-mask ranges)
+  are scaled to the current plate half-size (0.288 x / 0.320 y at `uScale`=1);
+  rescale them if `sx`/`sy` change.
 - GLSL pitfalls already hit: reversed-edge `smoothstep(a,b,x)` with `a>b` is
   undefined — always write `1.0 - smoothstep(b,a,x)`. Backticks inside the
   `FRAG` template literal break the script — keep comments there backtick-free.
