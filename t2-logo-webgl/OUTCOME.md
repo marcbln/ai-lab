@@ -30,18 +30,28 @@ contrast, rays, glow, vignette and motion.
    mask* applied to rays, shafts, fog, halo and plasma, and an asymmetric aura
    (right side ≈ 12%). There is **no rightward ray axis**.
 
-2. **The logo interior is opaque shader-computed glass.**
-   Plates, cut triangles and the gap ring are computed per-pixel in GLSL from
-   logo UV (dark navy gradient: inlet glow left-mid, bluer top, lit
-   bottom-right corner). No translucent overlays, no see-through polygons —
-   beams behind the logo must never ghost through the plates or stripe across
-   the neon lines. (Earlier versions leaked ~14% of behind-light through a
-   semi-transparent backing plate and produced exactly those ghost shards.)
+2. **The logo interior is opaque shader-computed glass — with a groove ring.**
+   Plates and cut triangles are computed per-pixel in GLSL from logo UV: one
+   continuous mid-blue glass gradient lit by a single gaussian light field
+   (inlet glow left-mid, soft bottom edge, faint bottom-right corner; darkest
+   top-right). The dark groove between the double frame lines is an `sdOut`
+   band applied to plate *and* ink — necessary because the SVG's corner masses
+   (left/bottom-right triangles) are filled ink with no gap of their own, so
+   without the groove-through-ink the concentric border disappears at corners.
+   No translucent overlays, no see-through polygons — beams behind the logo
+   must never ghost through the plates or stripe across the neon lines.
+   (Earlier versions leaked ~14% of behind-light through a semi-transparent
+   backing plate and produced exactly those ghost shards.)
 
-3. **No banded contours on the logo lines.**
-   The neon glow zoning is derived smoothly from the blurred ink texture, not
-   from discrete neighbour taps (which quantized into visible polygonal bands
-   along the frames and diagonal).
+3. **No posterized 3-colour logo; no banding.**
+   The SVG is binary ink — all shading must come from continuous shader fields:
+   *one* ink ramp (deep blue → saturated cyan) along a stroke-width-aware edge
+   proximity (minimum soft-alpha over ±0.045/±0.09 UV taps, so thin strokes are
+   uniformly hot and only thick junctions stay deep), *one* shared light field
+   for ink and plate, single capped gain (lines must not clip to white), and
+   hotspots masked to ink proximity. Forbidden: threshold bands, clamped
+   (plateau) gradients, stacked gains — together they produced flat
+   white/dark-navy/light-blue colour zones, one per plate.
 
 4. **Motion is layered counter-flow, never rigid rotation.**
    The ray/shaft geometry is fixed; only textures move, each layer in its own
@@ -102,8 +112,11 @@ Select via panel buttons or `?env=prod|staging|dev` (explicit `?hue=`/`?sat=` wi
 Bottom-right glass panel (`H` toggles, peek button hides while held, `?ui=0`
 hides entirely). Sliders: hue −180…180°, saturate, contrast, rays, glow,
 vignette, motion (defaults 0° / 1.12 / 1.22 / 1.15 / 1.0 / 0.62 / 2.0).
+Footer buttons: **random** (every param randomized inside tasteful ranges —
+full hue spin, sane contrast/vignette/motion), reset, peek.
 Persisted to `localStorage` key `t2.params.v2`. Test hooks: `?mx=&my=` pointer
-pose, `?t=` frozen time, per-param overrides (`?hue=-168&con=1.3&speed=2.5`).
+pose, `?t=` frozen time, `?rand=1` randomize on load, per-param overrides
+(`?hue=-168&con=1.3&speed=2.5`).
 
 ## Acceptance checklist
 
@@ -113,6 +126,10 @@ pose, `?t=` frozen time, per-param overrides (`?hue=-168&con=1.3&speed=2.5`).
 - [ ] Behind-logo regions (right of plate, both right corners) sample near-black.
 - [ ] No backward rays, no vertical centre line, no laser streaks, no detached
       flare dot, no ghost polygons/banding inside the logo (check at 200% crop).
+- [ ] Logo reads as ONE continuously lit object: saturated cyan lines (no white
+      clipping, red channel stays low), mid-blue gradient plates, dark groove
+      ring visible all around including corners; no flat per-plate colour zones.
+- [ ] Random button randomizes all sliders (and `?rand=1` does the same on load).
 - [ ] Animation: stills at t=2/8/20 — shaft *positions* identical, textures
       visibly streaming in different directions; no rigid rotation.
 - [ ] Mouse tilt visibly parallaxes the plate (few degrees), no 2D slide.

@@ -75,6 +75,7 @@
   </div>
   <div id="uiBody"></div>
   <div id="uiFoot">
+    <button id="uiRandom" title="randomize all params">random</button>
     <button id="uiReset">reset</button>
     <button id="uiPeek" title="temporarily hide">peek</button>
   </div>
@@ -316,50 +317,70 @@ void main(){
   float inside = ok * step(sdOut, 0.0);
   float ink = texture2D(uLogo, clamp(luv, vec2(0.001), vec2(0.999))).a * inside;
 
-  /* distance-to-boundary glow, SMOOTHLY computed in the shader from the
-     blurred ink texture (no discrete taps -> no banded/polygonal contours):
-     ink near any cut (gap rings, diagonal slots, outer silhouette) turns
-     cyan and decays inward into a mid-blue plate — the reference zoning.
-     The soft texture is <1 near edges and on thin lines, =1 deep inside. */
+  /* Edge proximity of the (binary) ink, computed smoothly in the shader
+     from the blurred ink texture: 0 deep inside thick strokes, ~1 at
+     stroke edges and across thin strokes. This is the ONLY zoning field —
+     colour ramps along it continuously (no thresholds, no plateaus),
+     which is what stops the posterized 3-colour look. */
   float sC = texture2D(uLogoSoft, clamp(luv, vec2(0.001), vec2(0.999))).a;
-  float sR = texture2D(uLogoSoft, clamp(luv+vec2(0.035,0.0), vec2(0.001), vec2(0.999))).a;
-  float sL = texture2D(uLogoSoft, clamp(luv-vec2(0.035,0.0), vec2(0.001), vec2(0.999))).a;
-  float sU = texture2D(uLogoSoft, clamp(luv+vec2(0.0,0.035), vec2(0.001), vec2(0.999))).a;
-  float sD = texture2D(uLogoSoft, clamp(luv-vec2(0.0,0.035), vec2(0.001), vec2(0.999))).a;
-  float sAvg = (sR + sL + sU + sD) * 0.25;
-  float glowAmt = clamp((1.0 - sC)*2.0 + (1.0 - sAvg)*1.2, 0.0, 1.0) * ink;
+  /* Stroke-width-aware edge proximity: min soft-alpha over taps at
+     +-0.045 and +-0.09 UV. A pixel in a thin stroke (frame lines, diagonal
+     band) has taps outside the ink -> min low -> edgeF ~1 (uniformly hot,
+     like the reference tube glow). Only thick junctions/masses keep a
+     deep-blue centre. (A single small blur cannot express this: at 28px
+     blur a 100px-wide stroke still reads as "deep interior".) */
+  float mSoft = sC;
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv+vec2(0.045,0.0), vec2(0.001), vec2(0.999))).a);
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv-vec2(0.045,0.0), vec2(0.001), vec2(0.999))).a);
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv+vec2(0.0,0.045), vec2(0.001), vec2(0.999))).a);
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv-vec2(0.0,0.045), vec2(0.001), vec2(0.999))).a);
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv+vec2(0.090,0.0), vec2(0.001), vec2(0.999))).a);
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv-vec2(0.090,0.0), vec2(0.001), vec2(0.999))).a);
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv+vec2(0.0,0.090), vec2(0.001), vec2(0.999))).a);
+  mSoft = min(mSoft, texture2D(uLogoSoft, clamp(luv-vec2(0.0,0.090), vec2(0.001), vec2(0.999))).a);
+  float edgeF = clamp(1.12 - mSoft, 0.0, 1.0);
 
-  float cornerLit = smoothstep(0.15, 0.75, (luv.x-0.5)*0.4 + (luv.y-0.5)); // top-right plate brighter
-  float leftLit   = (1.0 - smoothstep(0.10, 0.80, luv.x)) * (1.0-cornerLit*0.6)
-                  * clamp(1.6 - abs(luv.y-0.5)*2.4, 0.25, 1.0);   // light bleeding in at mid-height
+  /* One gentle spatial light field for the WHOLE square (ink and plate
+     share it, gaussians only — no clamps, so no flat plateaus and no
+     per-plate colour jumps): inlet glow at left-mid, soft bottom edge
+     light, faint bottom-right corner glow. Darkest at top-right. */
+  float inlet   = exp(-luv.x*2.4) * exp(-pow((luv.y-0.48)*2.2, 2.0));
+  float cornerBR = exp(-length((luv-vec2(0.98, 0.02))*1.9));
+  float lite = 0.58 + 0.60*inlet + 0.42*cornerBR + 0.25*exp(-luv.y*2.4);
 
   float pulse = 1.0 + 0.055*sin(t*0.65+1.3) + 0.03*sin(t*0.21);
 
-  /* the square carries a FULLY OPAQUE backing plate computed entirely in the
-     shader from logo UV (no translucent overlays, no see-through polygons):
-     dark navy glass with a soft gradient — inlet glow at the left-mid edge,
-     lit bottom-right corner, bluer toward the top — like the reference.
-     Nothing behind the logo can shine through it (no ghost beam shards). */
+  /* The square carries a FULLY OPAQUE backing plate computed entirely in
+     the shader from logo UV (no translucent overlays, no see-through
+     polygons; nothing behind the logo can ghost through it):
+     continuous mid-blue glass lit by the same field as the ink, plus a
+     DARK GROOVE ring in the sdOut band between the two frame lines —
+     that groove is the border separation in the reference (outer line,
+     dark ring, inner line). Soft bleed from neighbouring ink washes
+     slightly into the plate so the binary edge never looks cut out,
+     but the groove excludes the bleed and stays dark. */
+  float groove = smoothstep(-0.135, -0.095, sdOut)
+               * (1.0 - smoothstep(-0.055, -0.025, sdOut));
+  vec3 plateCol = vec3(0.006, 0.052, 0.135) * lite
+                + vec3(0.0005, 0.006, 0.014) * exp(-luv.y*3.0);
+  plateCol += vec3(0.002, 0.020, 0.038) * sC * (1.0-groove) * lite;
+  plateCol *= 1.0 - groove*0.80;
   float back = inside * (1.0 - ink);
-  vec3 backCol = vec3(0.0008, 0.008, 0.028)
-    + vec3(0.002, 0.018, 0.050) * smoothstep(0.35, 1.0, luv.y)
-    + vec3(0.003, 0.034, 0.066) * (1.0 - smoothstep(0.05, 0.45, luv.x))
-                                * clamp(1.5 - abs(luv.y - 0.5)*2.8, 0.15, 1.0)
-    + vec3(0.003, 0.040, 0.075) * smoothstep(0.40, 0.90, luv.x)
-                                * (1.0 - smoothstep(0.0, 0.40, luv.y));
   /* inside the whole plate the behind-light is suppressed too, so no beam
      polygons stripe across the neon ink lines either */
-  col = mix(col, backCol, inside*0.94);
-  col = mix(col, backCol, back);
+  col = mix(col, plateCol, inside*0.94);
+  col = mix(col, plateCol, back);
 
-  float band = smoothstep(0.45, 0.78, glowAmt);
-  vec3 plateCol = vec3(0.002,0.040,0.145)
-                + vec3(0.006,0.035,0.055) * cornerLit
-                + vec3(0.012,0.09,0.12) * pow(leftLit, 2.0)
-                + vec3(0.02,0.14,0.16) * glowAmt;         // soft heat toward edges
-  vec3 lineCol  = vec3(0.02,0.62,1.15);
-  col += mix(plateCol, lineCol, band) * ink * 3.2 * pulse * uGlow;
-  col += vec3(0.05,0.55,0.80) * pow(glowAmt, 2.5) * ink * 2.4 * pulse * uGlow; // hot cores -> cyan
+  /* Ink: ONE continuous ramp along edgeF — deep saturated blue in thick
+     stroke centres to bright cyan at edges/thin lines — single capped
+     gain so cores stay cyan-blue instead of clipping to white. */
+  vec3 inkCol = mix(vec3(0.008, 0.140, 0.380), vec3(0.035, 0.600, 0.880),
+                    pow(edgeF, 1.35));
+  inkCol += vec3(0.010, 0.120, 0.140) * pow(edgeF, 5.0);   // hottest cores only
+  /* the groove ring cuts through filled corner masses too (where the SVG
+     has no gap), restoring the concentric double border of the reference */
+  inkCol = mix(inkCol, vec3(0.001, 0.006, 0.018), groove*0.97);
+  col += inkCol * ink * lite * 1.45 * pulse * uGlow;
 
   /* ---- plasma overlay just over the logo (shader-only, logo-UV space) ----
      A fine domain-warped energy shimmer confined to the plate: it streams
@@ -371,10 +392,10 @@ void main(){
   float plasmaLogo = fbm(lp + lpw*0.8);
   float edgeFade = 1.0 - smoothstep(-0.06, 0.0, sdOut);
   float logoPlasmaMask = inside * edgeFade
-                       * (1.0 - 0.55*smoothstep(0.20, 0.95, luv.x))
-                       * (0.70 + 0.60*ink);
-  col += vec3(0.012, 0.070, 0.115) * pow(max(plasmaLogo, 0.0), 2.0)
-       * logoPlasmaMask * 1.4 * (0.35 + 0.65*uGlow);
+                       * (1.0 - 0.45*smoothstep(0.20, 0.95, luv.x))
+                       * (0.85 + 0.30*ink) * (1.0 - groove*0.90);
+  col += vec3(0.010, 0.058, 0.095) * pow(max(plasmaLogo, 0.0), 2.0)
+       * logoPlasmaMask * 1.15 * (0.35 + 0.65*uGlow);
 
   /* bloom: soft rectangular aura hugging the logo quad (perspective-correct),
      strongly asymmetric — full on the left where light spills out, faint on
@@ -386,22 +407,25 @@ void main(){
 
   /* ---- hotspots + soft anamorphic flares (broad, one-sided: flare extends
      LEFT from the entry edge only, never behind/right of the logo) ---- */
+  /* hotspots hug the ink (masked by soft-ink proximity) so they flare on
+     the lines instead of washing whole plates in flat light patches */
+  float hsMask = (0.30 + 0.70*clamp(sC*1.5, 0.0, 1.0)) * (1.0 - groove*0.85);
   vec2 h1 = uCenter + vec2(0.06, 0.355) * uScale;   // ON the top frame line
   vec2 r1 = (ue-h1)*vec2(5.0,10.0);
-  col += vec3(0.45,0.90,1.0) * exp(-dot(r1,r1)*3.0) * 0.22 * pulse * uGlow * (1.0 - behind*0.85);
+  col += vec3(0.45,0.90,1.0) * exp(-dot(r1,r1)*3.0) * 0.16 * pulse * uGlow * hsMask * (1.0 - behind*0.85);
   float hs1 = exp(-pow((ue.y-h1.y)*22.0, 2.0) - abs(ue.x-h1.x)*3.5)
             * (1.0 - smoothstep(0.0, 0.35, ue.x - h1.x));
-  col += vec3(0.15,0.55,0.90) * hs1 * 0.10 * uGlow;
+  col += vec3(0.15,0.55,0.90) * hs1 * 0.07 * uGlow;
   /* lower-left corner: the brightest lit corner in the reference */
   vec2 h3 = uCenter + vec2(-0.36, -0.36) * uScale;
   vec2 r3 = (ue-h3)*vec2(6.0,9.0);
-  col += vec3(0.30,0.75,0.95) * exp(-dot(r3,r3)*3.0) * 0.5 * pulse * uGlow;
+  col += vec3(0.30,0.75,0.95) * exp(-dot(r3,r3)*3.0) * 0.38 * pulse * uGlow * hsMask;
   vec2 h2 = uCenter + vec2(-0.40, 0.0) * uScale;
   vec2 r2 = (ue-h2)*3.6;
-  col += vec3(0.22,0.62,0.92) * exp(-dot(r2,r2)*2.4) * 0.40 * uGlow;
+  col += vec3(0.22,0.62,0.92) * exp(-dot(r2,r2)*2.4) * 0.30 * uGlow * hsMask;
   float hs2 = exp(-pow((ue.y-h2.y)*9.0, 2.0) - abs(ue.x-h2.x)*1.1)
             * (1.0 - smoothstep(0.05, 0.40, ue.x - h2.x)) * (0.55 + 0.6*plasma);
-  col += vec3(0.12,0.45,0.80) * hs2 * 0.22 * uGlow;
+  col += vec3(0.12,0.45,0.80) * hs2 * 0.16 * uGlow;
 
   /* ---- grade: cool blue push, vignette, tonemap, gamma, hue/sat/con, grain ---- */
   col.rb *= vec2(0.75, 1.12);
@@ -488,6 +512,20 @@ if(PRESETS[qp.get("env")] && qp.get("hue") === null){
   if(PRESETS[qp.get("env")].sat !== undefined && qp.get("sat") === null)
     params.sat = PRESETS[qp.get("env")].sat;
 }
+/* Random button: every param inside tasteful ranges (full hue spin,
+   sane contrast/vignette/motion) so exploration stays pretty. */
+const RANDOM_RANGES = {
+  hue:[-180,180], sat:[0.7,1.5], con:[0.95,1.45], rayG:[0.6,1.9],
+  glow:[0.6,1.5], vig:[0.25,0.95], speed:[0.8,3.2],
+};
+function randomizeParams(){
+  for(const p of PARAMS){
+    const [a,b] = RANDOM_RANGES[p.key];
+    const v = a + Math.random()*(b-a);
+    params[p.key] = Math.min(p.max, Math.max(p.min, Math.round(v/p.step)*p.step));
+  }
+}
+if(qp.get("rand") !== null) randomizeParams();
 function saveParams(){ localStorage.setItem("t2.params.v2", JSON.stringify(params)); }
 const paramUI = {};
 function fmtParam(p){ return p.fmt ? p.fmt(params[p.key]) : (+params[p.key]).toFixed(2); }
@@ -524,6 +562,9 @@ function buildUI(){
     };
   }
   syncUI();
+  document.getElementById("uiRandom").onclick = ()=>{
+    randomizeParams(); saveParams(); syncUI();
+  };
   document.getElementById("uiReset").onclick = ()=>{
     for(const p of PARAMS) params[p.key] = p.def;
     localStorage.removeItem("t2.params.v2");
