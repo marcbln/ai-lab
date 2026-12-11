@@ -186,9 +186,9 @@ float beam(vec2 p, vec2 org, vec2 dirv, float width, float len, float fall){
   vec2 rel = p - org;
   float along = dot(rel, dirv);
   float lat = dot(rel, vec2(-dirv.y, dirv.x));
-  float w = width * (1.0 + along*0.30);
+  float w = width * (1.0 + along*0.22);
   float across = exp(-(lat*lat) / (w*w));
-  float alongFade = smoothstep(len, len*0.25, along) * step(0.0, along);
+  float alongFade = (1.0 - smoothstep(len*0.25, len, along)) * step(0.0, along);
   float smoky = 0.60 + 0.75*fbm(vec2(along*1.1 - uTime*0.13, lat*2.0 + along*0.3 + uTime*0.02));
   return across * alongFade * exp(-along*fall) * smoky;
 }
@@ -202,6 +202,20 @@ void main(){
   vec2 d = uCenter - ue;
   float dist = length(d) + 1e-4;
   vec2 dir = d / dist;
+
+  /* ---- behind-logo darkness mask ----
+     In the reference almost no light sits right of / above-right / below-right
+     of the plate (near-black corners); light only pours leftward. No rays may
+     shine backward there — this mask suppresses rays, shafts, fog, halo and
+     plasma alike. Ranges are tight enough to reach full suppression before
+     the screen edge in both landscape and portrait. */
+  vec2 relC = ue - uCenter;
+  float behindR  = smoothstep(0.34*uScale, 0.58*uScale, relC.x + relC.y*0.16);
+  float behindTR = smoothstep(0.30*uScale, 0.52*uScale, relC.y)
+                 * smoothstep(0.00*uScale, 0.34*uScale, relC.x);
+  float behindBR = smoothstep(-0.52*uScale, -0.30*uScale, relC.y)
+                 * smoothstep(0.00*uScale, 0.34*uScale, relC.x);
+  float behind = clamp(max(behindR, max(behindTR, behindBR)), 0.0, 1.0);
 
   /* ---- god rays: radial blur of the soft logo mask ---- */
   float maxD = min(dist, 1.45);
@@ -234,26 +248,16 @@ void main(){
   float axR = max(dot(away, normalize(vec2( 0.90,-0.44))), 0.0);
   float axB = max(dot(away, normalize(vec2(-0.55,-0.84))), 0.0);
   float dirw = 0.14 + 0.78*pow(axL,1.2) + 0.75*pow(axD,1.5) + 0.45*pow(axU,1.8)
-             + 0.35*pow(axR,3.0) + 0.60*pow(axB,1.8);
+             + 0.60*pow(axB,1.8);   // NOTE: no rightward axis — rays never shine backward
   // high floor->beam contrast (deep gaps between shafts, like the reference)
   rays *= (0.01 + 5.0*pow(streak, 3.1)) * (0.65 + 0.7*comb) * dirw;
-  /* light pours through the logo window leftward — almost nothing escapes
-     to the right of / above-right of the plate (dark corner in reference) */
+  /* light pours through the logo window leftward — nothing escapes rightward,
+     and the behind-logo mask kills any residual ray in that region */
   float gate = 1.0 - smoothstep(0.02, 0.35, away.x);
-  rays *= mix(0.03, 1.0, gate);
-
-  /* ---- behind-logo darkness mask ----
-     In the reference almost no light sits right of / above-right / below-right
-     of the plate (near-black corners); light only pours leftward. */
-  vec2 relC = ue - uCenter;
-  float behindR  = smoothstep(0.36*uScale, 0.72*uScale, relC.x + relC.y*0.16);
-  float behindTR = smoothstep(0.34*uScale, 0.62*uScale, relC.y)
-                 * smoothstep(0.02*uScale, 0.40*uScale, relC.x);
-  float behindBR = smoothstep(-0.62*uScale, -0.34*uScale, relC.y)
-                 * smoothstep(0.02*uScale, 0.40*uScale, relC.x);
-  float behind = clamp(max(behindR, max(behindTR, behindBR)), 0.0, 1.0);
+  rays *= mix(0.0, 1.0, gate) * (1.0 - behind*0.97);
 
   /* ---- background: near-black navy, saturated halo, slow fog ---- */
+  /* (the behind mask computed above suppresses all of these right of the plate) */
   float haze = exp(-dist*0.62);
   vec3 col = mix(vec3(0.0012,0.0090,0.0155), vec3(0.0020,0.016,0.030), haze);
   col *= 1.0 - behind*0.55;
@@ -289,7 +293,7 @@ void main(){
   shafts += beam(ue, uCenter+vec2( 0.11,-0.37)*uScale, normalize(vec2(-0.62,-0.78)), 0.17, 3.2, 0.45) * 0.85; // wedge to bottom-left
   shafts += beam(ue, uCenter+vec2(-0.29, 0.30)*uScale, normalize(vec2(-0.85, 0.52)), 0.16, 2.8, 0.50) * 0.22; // upper-left fan
   shafts += beam(ue, uCenter+vec2(-0.25,-0.30)*uScale, normalize(vec2(-0.80,-0.60)), 0.18, 2.8, 0.52) * 0.60; // lower-left fan
-  col += vec3(0.014,0.185,0.330) * shafts * 0.45 * uRayG * (1.0 - behind*0.75);
+  col += vec3(0.014,0.185,0.330) * shafts * 0.45 * uRayG * (1.0 - behind*0.88);
 
   col += mix(vec3(0.012,0.175,0.260), vec3(0.13,0.52,0.78), haze*haze) * rays * 1.7 * uRayG;
 
@@ -312,25 +316,18 @@ void main(){
   float inside = ok * step(sdOut, 0.0);
   float ink = texture2D(uLogo, clamp(luv, vec2(0.001), vec2(0.999))).a * inside;
 
-  /* distance-to-boundary glow: ink near any cut (gap rings, diagonal slots,
-     outer silhouette) turns cyan and decays inward into a mid-blue plate —
-     the exact zoning of the reference artwork */
-  float iR = texture2D(uLogo, clamp(luv+vec2(0.045,0.0), vec2(0.001), vec2(0.999))).a * inside;
-  float iL = texture2D(uLogo, clamp(luv-vec2(0.045,0.0), vec2(0.001), vec2(0.999))).a * inside;
-  float iU = texture2D(uLogo, clamp(luv+vec2(0.0,0.045), vec2(0.001), vec2(0.999))).a * inside;
-  float iD = texture2D(uLogo, clamp(luv-vec2(0.0,0.045), vec2(0.001), vec2(0.999))).a * inside;
-  float iUR= texture2D(uLogo, clamp(luv+vec2(0.032,0.032), vec2(0.001), vec2(0.999))).a * inside;
-  float iDL= texture2D(uLogo, clamp(luv-vec2(0.032,0.032), vec2(0.001), vec2(0.999))).a * inside;
-  float i2R= texture2D(uLogo, clamp(luv+vec2(0.10,0.0), vec2(0.001), vec2(0.999))).a * inside;
-  float i2U= texture2D(uLogo, clamp(luv+vec2(0.0,0.10), vec2(0.001), vec2(0.999))).a * inside;
-  float gap = (1.0-iR)+(1.0-iL)+(1.0-iU)+(1.0-iD)+(1.0-iUR)+(1.0-iDL)+(1.0-i2R)+(1.0-i2U);
-  float glowAmt = clamp(gap/8.0, 0.0, 1.0) * ink;
-  /* fatten the neon band slightly inward */
-  float i3R = texture2D(uLogo, clamp(luv+vec2(0.075,0.0), vec2(0.001), vec2(0.999))).a * inside;
-  float i3U = texture2D(uLogo, clamp(luv+vec2(0.0,0.075), vec2(0.001), vec2(0.999))).a * inside;
-  float i3L = texture2D(uLogo, clamp(luv-vec2(0.075,0.0), vec2(0.001), vec2(0.999))).a * inside;
-  float i3D = texture2D(uLogo, clamp(luv-vec2(0.0,0.075), vec2(0.001), vec2(0.999))).a * inside;
-  glowAmt = clamp(glowAmt + ((1.0-i3R)+(1.0-i3U)+(1.0-i3L)+(1.0-i3D))/16.0*0.15, 0.0, 1.0);
+  /* distance-to-boundary glow, SMOOTHLY computed in the shader from the
+     blurred ink texture (no discrete taps -> no banded/polygonal contours):
+     ink near any cut (gap rings, diagonal slots, outer silhouette) turns
+     cyan and decays inward into a mid-blue plate — the reference zoning.
+     The soft texture is <1 near edges and on thin lines, =1 deep inside. */
+  float sC = texture2D(uLogoSoft, clamp(luv, vec2(0.001), vec2(0.999))).a;
+  float sR = texture2D(uLogoSoft, clamp(luv+vec2(0.035,0.0), vec2(0.001), vec2(0.999))).a;
+  float sL = texture2D(uLogoSoft, clamp(luv-vec2(0.035,0.0), vec2(0.001), vec2(0.999))).a;
+  float sU = texture2D(uLogoSoft, clamp(luv+vec2(0.0,0.035), vec2(0.001), vec2(0.999))).a;
+  float sD = texture2D(uLogoSoft, clamp(luv-vec2(0.0,0.035), vec2(0.001), vec2(0.999))).a;
+  float sAvg = (sR + sL + sU + sD) * 0.25;
+  float glowAmt = clamp((1.0 - sC)*2.0 + (1.0 - sAvg)*1.2, 0.0, 1.0) * ink;
 
   float cornerLit = smoothstep(0.15, 0.75, (luv.x-0.5)*0.4 + (luv.y-0.5)); // top-right plate brighter
   float leftLit   = (1.0 - smoothstep(0.10, 0.80, luv.x)) * (1.0-cornerLit*0.6)
@@ -338,11 +335,22 @@ void main(){
 
   float pulse = 1.0 + 0.055*sin(t*0.65+1.3) + 0.03*sin(t*0.21);
 
-  /* the square carries a near-opaque dark backing plate: the gap ring stays
-     near-black and the halo behind the logo does NOT shine through —
-     like the reference artwork (plates are dark glass, not a window) */
+  /* the square carries a FULLY OPAQUE backing plate computed entirely in the
+     shader from logo UV (no translucent overlays, no see-through polygons):
+     dark navy glass with a soft gradient — inlet glow at the left-mid edge,
+     lit bottom-right corner, bluer toward the top — like the reference.
+     Nothing behind the logo can shine through it (no ghost beam shards). */
   float back = inside * (1.0 - ink);
-  col = mix(col, col*vec3(0.10,0.18,0.34) + vec3(0.0005,0.004,0.014), back*0.96);
+  vec3 backCol = vec3(0.0008, 0.008, 0.028)
+    + vec3(0.002, 0.018, 0.050) * smoothstep(0.35, 1.0, luv.y)
+    + vec3(0.003, 0.034, 0.066) * (1.0 - smoothstep(0.05, 0.45, luv.x))
+                                * clamp(1.5 - abs(luv.y - 0.5)*2.8, 0.15, 1.0)
+    + vec3(0.003, 0.040, 0.075) * smoothstep(0.40, 0.90, luv.x)
+                                * (1.0 - smoothstep(0.0, 0.40, luv.y));
+  /* inside the whole plate the behind-light is suppressed too, so no beam
+     polygons stripe across the neon ink lines either */
+  col = mix(col, backCol, inside*0.94);
+  col = mix(col, backCol, back);
 
   float band = smoothstep(0.45, 0.78, glowAmt);
   vec3 plateCol = vec3(0.002,0.040,0.145)
@@ -353,19 +361,34 @@ void main(){
   col += mix(plateCol, lineCol, band) * ink * 3.2 * pulse * uGlow;
   col += vec3(0.05,0.55,0.80) * pow(glowAmt, 2.5) * ink * 2.4 * pulse * uGlow; // hot cores -> cyan
 
+  /* ---- plasma overlay just over the logo (shader-only, logo-UV space) ----
+     A fine domain-warped energy shimmer confined to the plate: it streams
+     leftward out of the inlet (opposite drift to the fog layer), is strongest
+     at the left and fades toward the right, and fades out before the plate
+     edge so there is no hard boundary/polygon. Sticks to the plate in 3D. */
+  vec2 lp = vec2(luv.x*3.0 + t*0.060, luv.y*2.2 - t*0.035);
+  float lpw = fbm(lp*1.3 + vec2(t*0.020, -t*0.012));
+  float plasmaLogo = fbm(lp + lpw*0.8);
+  float edgeFade = 1.0 - smoothstep(-0.06, 0.0, sdOut);
+  float logoPlasmaMask = inside * edgeFade
+                       * (1.0 - 0.55*smoothstep(0.20, 0.95, luv.x))
+                       * (0.70 + 0.60*ink);
+  col += vec3(0.012, 0.070, 0.115) * pow(max(plasmaLogo, 0.0), 2.0)
+       * logoPlasmaMask * 1.4 * (0.35 + 0.65*uGlow);
+
   /* bloom: soft rectangular aura hugging the logo quad (perspective-correct),
      strongly asymmetric — full on the left where light spills out, faint on
      the right (behind the logo stays dark); no hard rim line */
   float aura = exp(-max(sdOut, 0.0)*15.0) * smoothstep(-0.005, 0.03, sdOut) * ok;
   aura *= 0.80 + 0.4*plasma;                 // break the rectangle into living light
-  aura *= mix(1.0, 0.22, smoothstep(0.05, 0.45, luv.x - 0.5)); // right side suppressed
+  aura *= mix(1.0, 0.12, smoothstep(0.05, 0.45, luv.x - 0.5)); // right side suppressed
   col += vec3(0.04,0.40,0.68) * aura * 0.95 * pulse * uGlow;
 
   /* ---- hotspots + soft anamorphic flares (broad, one-sided: flare extends
      LEFT from the entry edge only, never behind/right of the logo) ---- */
   vec2 h1 = uCenter + vec2(0.06, 0.355) * uScale;   // ON the top frame line
-  vec2 r1 = (ue-h1)*vec2(6.0,12.0);
-  col += vec3(0.45,0.90,1.0) * exp(-dot(r1,r1)*3.0) * 0.35 * pulse * uGlow;
+  vec2 r1 = (ue-h1)*vec2(5.0,10.0);
+  col += vec3(0.45,0.90,1.0) * exp(-dot(r1,r1)*3.0) * 0.22 * pulse * uGlow * (1.0 - behind*0.85);
   float hs1 = exp(-pow((ue.y-h1.y)*22.0, 2.0) - abs(ue.x-h1.x)*3.5)
             * (1.0 - smoothstep(0.0, 0.35, ue.x - h1.x));
   col += vec3(0.15,0.55,0.90) * hs1 * 0.10 * uGlow;
